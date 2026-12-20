@@ -1,0 +1,23 @@
+name: 分享使用场景
+description: 说说你希望灵伙伴接手什么，哪些事要由你决定。
+body:
+  - type: markdown
+    attributes:
+      value: |
+        灵伙伴目前处于预告阶段。用几句话描述你的想法就好，可以用虚构的例子。
+
+        请勿上传日志、截图或填写个人信息。安全问题请先看[安全反馈](https://github.com/ChenCangXuan/LingPartner/blob/main/SECURITY.md)。
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 什么情况下，你希望伙伴接手什么事？
+      placeholder: 每次开完会，我希望伙伴帮我整理待办，快到期时提醒我。
+    validations:
+      required: true
+  - type: textarea
+    id: decision
+    attributes:
+      label: 做到哪一步时，伙伴需要停下来问你？
+      placeholder: 可以直接添加提醒。发给同事前，先让我看一眼。
+    validations:
+      required: true
