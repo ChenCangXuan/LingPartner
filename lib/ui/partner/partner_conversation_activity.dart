@@ -1,5 +1,5 @@
 import '../../present/presentation_state.dart';
-import '../partner_write_flow.dart' show ConfirmCardPhase;
+import 'confirm_card_state.dart' show ConfirmCardPhase;
 import 'partner_chat_view_models.dart';
 
 /// 两端只从当前可见的对话回执取状态。草稿、焦点和键盘不参与。

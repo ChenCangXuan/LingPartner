@@ -10,7 +10,7 @@ import '../../remote/host_ask_bridge.dart'
         HostAskStatus;
 import '../../writechain/approval_layers.dart' show ApprovalLayer;
 import 'partner_context_anchor.dart';
-import '../partner_write_flow.dart' show ConfirmCardState;
+import 'confirm_card_state.dart' show ConfirmCardState;
 
 /// 卡片状态（与桥的 `HostAskStatus` 一一对应，但这里只关心怎么画）。
 enum HostAskCardPhase {

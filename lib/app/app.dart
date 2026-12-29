@@ -40,6 +40,7 @@ import 'home_shell.dart';
 import 'update_bootstrap.dart';
 import 'settings/pages/paired_computer.dart';
 import 'settings/pages/settings_persona_page.dart';
+import 'settings/pages/settings_permissions_page.dart';
 import 'route_probe.dart';
 import 'popup_presence_observer.dart';
 
@@ -360,6 +361,7 @@ class _DshPartnerAppState extends State<DshPartnerApp>
         // 开发台保留：从伙伴页顶栏左按钮或长按席位进入。
         //
         // 快聊在 builder 中覆盖整个导航栈，物理按键在设置等二级页面也能使用。
+        routes: SettingsPermissionsPage.routes,
         home: const HomeShell(),
         // ---- 系统状态栏/导航栏图标的明暗（2026-11-10 补，用户当面批注）----
         //

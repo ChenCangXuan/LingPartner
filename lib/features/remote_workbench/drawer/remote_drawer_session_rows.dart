@@ -16,7 +16,7 @@ import '../../../core/theme/smooth_corner.dart';
 import '../../../ui/partner/partner_active_session_panel.dart'
     show RadialBreathingDot;
 import '../../../widgets/common/min_touch_target.dart';
-import '../remote_workbench_models.dart';
+import '../models/remote_session_summary.dart';
 import 'remote_drawer_family_logic.dart';
 import 'remote_handoff_arc_overlay.dart';
 

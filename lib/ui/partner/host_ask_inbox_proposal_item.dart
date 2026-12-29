@@ -16,7 +16,7 @@ import '../../widgets/common/app_overflow_menu.dart';
 import '../../widgets/common/confirm_card_view.dart' show ConfirmCardKeys;
 import '../../writechain/confirm_card.dart' show ConfirmCardSummary;
 import '../../writechain/resolve_ui.dart';
-import '../partner_write_flow.dart' show ConfirmCardPhase, ConfirmCardState;
+import 'confirm_card_state.dart' show ConfirmCardPhase, ConfirmCardState;
 import 'host_ask_inbox_widgets.dart';
 
 /// 业务变更：纸面摘要、独立确认/取消与真实回执；失败时先说清做到哪一步。

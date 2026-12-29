@@ -1,35 +1,8 @@
-/// bundle 路径树 —— **唯一常量源**（契约 `10` §10.2.1 的 36 条 + 本波 2 条 = 38 条）。
+/// 备份包的相对路径、必备文件和导入规则。
 ///
-/// ## 为什么这个文件必须存在，且必须是唯一一份
-///
-/// 契约 `10` §10.2.1 与 `05` §5.8.2 是同一棵树的两份文字，§10.2.1 自述
-/// 「清单只写在 manifest 一处，不在别处复制一份」。但**文字树**无法被机器
-/// 断言：导出写一套、导入读另一套、manifest 记第三套，三者可以长期互相
-/// 自洽而全部错。§10.2.2 的算式是 `24 − 1 + 13 = 36`；本波（布局 v3）又加了
-/// 两条——用户共享区的每日画像与可携表——故当前是 `24 − 1 + 13 + 2 = 38`。
-/// 这个数必须能被逐条比对，而不是被 `>= 38` 糊过去（那正是漏一条最常见的形式）。
-///
-/// 所以路径集合**只在这里定义一次**：
-/// - 导出（[BundleExporter]）按它遍历；
-/// - 导入（[BundleImporter]）按它校验布局，出现未知路径即 fail-closed；
-/// - 测试（`test/bundle/bundle_paths_test.dart`）逐条与契约树对照。
-///
-/// ## 数量口径：38 条「路径」= 38 个**模式**，不是 38 个文件
-///
-/// 契约的树里有多处 `<占位>`（`<typeKey>`、`<recordId>-<安全标题>.md`、
-/// `<id>.md`…）。它们是**路径模式**，一条模式可以对应 0..N 个实际文件。
-/// 把「38」理解成「包内恰好 38 个文件」会让有数据的包必然超数——那不是
-/// 契约的意思，也解释不了 §10.2.2 的算式（`<recordId>-<安全标题>.md`
-/// 在 v1 的 24 项里也只算**一项**）。
-///
-/// 因此 [BundlePaths.all] 是 38 条模式，`length == 38` 是硬判据，
-/// 而「包内实有文件数」是另一件事，由 manifest 的计数逐项约束
-/// （§10.2.4 的 `memoryCoverage` 与 `domains`）。
-///
-/// ## 路径一律相对
-///
-/// §10.2.5：「包内路径一律相对」。本文件里的字面量**不含**导出根与前导 `/`，
-/// 占位段用 `<...>` 保留可读性；拼装与校验由 [BundlePathPattern] 负责。
+/// 导入、导出与清单共用同一组模式。一个占位模式能覆盖多个实际文件。
+/// 规则有重叠时保持清单顺序，先核对具体条目，最后处理目录。
+/// 路径清单和样本见 `test/bundle/bundle_paths_test.dart`。
 library;
 
 /// 一个路径模式里的段种类。
@@ -217,27 +190,18 @@ enum BundleImportBehavior {
   auditLogsOnly,
 }
 
-/// bundle 的 36 条路径（契约 `10` §10.2.1 逐字）。
-///
-/// ## 逐条来源
-///
-/// 顺序**按契约树的书写顺序**，不按字母序：这样审查者能把本文件与
-/// §10.2.1 的树并排看下来（顺序变了会让人逐条核对时错位，而错位是
-/// 「漏一条」最常见的成因）。
-///
-/// ## 13 条心智路径是哪 13 条
-///
-/// §10.2.2：v1 的 24 项中 23 项保留，第 10 项
-/// `伙伴/personas/<personaKey>/profile.md` 替换为 `memory/**` 的 13 条。
-/// 那 13 条就是：`SOUL.md`、`MEMORY.md`、`self_state.md`、
-/// `self_narrative/<sectionKey>.md`、`episodes/<id>.md`、`impressions/<id>.md`、
-/// `beliefs/<id>.md`、`work_context/<id>.md`、`environment_facts/<id>.md`、
-/// `action_experience/<id>.md`、`journal/events.md`、`journal/revisions/<objectId>/<revision>.md`、
-/// `portrait/<YYYY-MM-DD>.md`（`24 − 1 + 13 = 36`）。
+/// 声明顺序与备份布局一致。日志目录按一个模式计入清单，细分日志文件单独检查。
 abstract final class BundlePaths {
   // ---- 顶层 ----
 
   /// 包自描述（§10.2.4 的字段集）。
+  static const _memoryRoot = <BundlePathSpec>[
+    BundlePathSpec.literal('伙伴'),
+    BundlePathSpec.literal('personas'),
+    BundlePathSpec.placeholder('personaKey'),
+    BundlePathSpec.literal('memory'),
+  ];
+
   static const BundlePathPattern manifest = BundlePathPattern(
     id: 'manifest',
     segments: <BundlePathSpec>[BundlePathSpec.literal('manifest.yaml')],
@@ -369,10 +333,7 @@ abstract final class BundlePaths {
   static const BundlePathPattern memorySoul = BundlePathPattern(
     id: 'memory_soul',
     segments: <BundlePathSpec>[
-      BundlePathSpec.literal('伙伴'),
-      BundlePathSpec.literal('personas'),
-      BundlePathSpec.placeholder('personaKey'),
-      BundlePathSpec.literal('memory'),
+      ..._memoryRoot,
       BundlePathSpec.literal('SOUL.md'),
     ],
     role: BundlePathRole.memory,
@@ -383,10 +344,7 @@ abstract final class BundlePaths {
   static const BundlePathPattern memoryIndex = BundlePathPattern(
     id: 'memory_index',
     segments: <BundlePathSpec>[
-      BundlePathSpec.literal('伙伴'),
-      BundlePathSpec.literal('personas'),
-      BundlePathSpec.placeholder('personaKey'),
-      BundlePathSpec.literal('memory'),
+      ..._memoryRoot,
       BundlePathSpec.literal('MEMORY.md'),
     ],
     role: BundlePathRole.memory,
@@ -397,10 +355,7 @@ abstract final class BundlePaths {
   static const BundlePathPattern memorySelfState = BundlePathPattern(
     id: 'memory_self_state',
     segments: <BundlePathSpec>[
-      BundlePathSpec.literal('伙伴'),
-      BundlePathSpec.literal('personas'),
-      BundlePathSpec.placeholder('personaKey'),
-      BundlePathSpec.literal('memory'),
+      ..._memoryRoot,
       BundlePathSpec.literal('self_state.md'),
     ],
     role: BundlePathRole.memory,
@@ -411,10 +366,7 @@ abstract final class BundlePaths {
   static const BundlePathPattern memorySelfNarrative = BundlePathPattern(
     id: 'memory_self_narrative',
     segments: <BundlePathSpec>[
-      BundlePathSpec.literal('伙伴'),
-      BundlePathSpec.literal('personas'),
-      BundlePathSpec.placeholder('personaKey'),
-      BundlePathSpec.literal('memory'),
+      ..._memoryRoot,
       BundlePathSpec.literal('self_narrative'),
       BundlePathSpec.placeholder('sectionKey.md'),
     ],
@@ -426,10 +378,7 @@ abstract final class BundlePaths {
   static const BundlePathPattern memoryEpisodes = BundlePathPattern(
     id: 'memory_episodes',
     segments: <BundlePathSpec>[
-      BundlePathSpec.literal('伙伴'),
-      BundlePathSpec.literal('personas'),
-      BundlePathSpec.placeholder('personaKey'),
-      BundlePathSpec.literal('memory'),
+      ..._memoryRoot,
       BundlePathSpec.literal('episodes'),
       BundlePathSpec.placeholder('id.md'),
     ],
@@ -441,10 +390,7 @@ abstract final class BundlePaths {
   static const BundlePathPattern memoryImpressions = BundlePathPattern(
     id: 'memory_impressions',
     segments: <BundlePathSpec>[
-      BundlePathSpec.literal('伙伴'),
-      BundlePathSpec.literal('personas'),
-      BundlePathSpec.placeholder('personaKey'),
-      BundlePathSpec.literal('memory'),
+      ..._memoryRoot,
       BundlePathSpec.literal('impressions'),
       BundlePathSpec.placeholder('id.md'),
     ],
@@ -456,10 +402,7 @@ abstract final class BundlePaths {
   static const BundlePathPattern memoryBeliefs = BundlePathPattern(
     id: 'memory_beliefs',
     segments: <BundlePathSpec>[
-      BundlePathSpec.literal('伙伴'),
-      BundlePathSpec.literal('personas'),
-      BundlePathSpec.placeholder('personaKey'),
-      BundlePathSpec.literal('memory'),
+      ..._memoryRoot,
       BundlePathSpec.literal('beliefs'),
       BundlePathSpec.placeholder('id.md'),
     ],
@@ -471,10 +414,7 @@ abstract final class BundlePaths {
   static const BundlePathPattern memoryWorkContext = BundlePathPattern(
     id: 'memory_work_context',
     segments: <BundlePathSpec>[
-      BundlePathSpec.literal('伙伴'),
-      BundlePathSpec.literal('personas'),
-      BundlePathSpec.placeholder('personaKey'),
-      BundlePathSpec.literal('memory'),
+      ..._memoryRoot,
       BundlePathSpec.literal('work_context'),
       BundlePathSpec.placeholder('id.md'),
     ],
@@ -486,10 +426,7 @@ abstract final class BundlePaths {
   static const BundlePathPattern memoryEnvironmentFacts = BundlePathPattern(
     id: 'memory_environment_facts',
     segments: <BundlePathSpec>[
-      BundlePathSpec.literal('伙伴'),
-      BundlePathSpec.literal('personas'),
-      BundlePathSpec.placeholder('personaKey'),
-      BundlePathSpec.literal('memory'),
+      ..._memoryRoot,
       BundlePathSpec.literal('environment_facts'),
       BundlePathSpec.placeholder('id.md'),
     ],
@@ -501,10 +438,7 @@ abstract final class BundlePaths {
   static const BundlePathPattern memoryActionExperience = BundlePathPattern(
     id: 'memory_action_experience',
     segments: <BundlePathSpec>[
-      BundlePathSpec.literal('伙伴'),
-      BundlePathSpec.literal('personas'),
-      BundlePathSpec.placeholder('personaKey'),
-      BundlePathSpec.literal('memory'),
+      ..._memoryRoot,
       BundlePathSpec.literal('action_experience'),
       BundlePathSpec.placeholder('id.md'),
     ],
@@ -516,10 +450,7 @@ abstract final class BundlePaths {
   static const BundlePathPattern memoryJournalEvents = BundlePathPattern(
     id: 'memory_journal_events',
     segments: <BundlePathSpec>[
-      BundlePathSpec.literal('伙伴'),
-      BundlePathSpec.literal('personas'),
-      BundlePathSpec.placeholder('personaKey'),
-      BundlePathSpec.literal('memory'),
+      ..._memoryRoot,
       BundlePathSpec.literal('journal'),
       BundlePathSpec.literal('events.md'),
     ],
@@ -531,10 +462,7 @@ abstract final class BundlePaths {
   static const BundlePathPattern memoryJournalRevisions = BundlePathPattern(
     id: 'memory_journal_revisions',
     segments: <BundlePathSpec>[
-      BundlePathSpec.literal('伙伴'),
-      BundlePathSpec.literal('personas'),
-      BundlePathSpec.placeholder('personaKey'),
-      BundlePathSpec.literal('memory'),
+      ..._memoryRoot,
       BundlePathSpec.literal('journal'),
       BundlePathSpec.literal('revisions'),
       BundlePathSpec.placeholder('objectId'),
@@ -555,10 +483,7 @@ abstract final class BundlePaths {
   static const BundlePathPattern memoryPortrait = BundlePathPattern(
     id: 'memory_portrait',
     segments: <BundlePathSpec>[
-      BundlePathSpec.literal('伙伴'),
-      BundlePathSpec.literal('personas'),
-      BundlePathSpec.placeholder('personaKey'),
-      BundlePathSpec.literal('memory'),
+      ..._memoryRoot,
       BundlePathSpec.literal('portrait'),
       BundlePathSpec.placeholder('YYYY-MM-DD.md'),
     ],

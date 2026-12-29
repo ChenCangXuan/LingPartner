@@ -6,8 +6,10 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
+import '../config/app_edition.dart';
+
 enum AppLogCapturePolicy {
-  /// 完整原文，仅用于本机调试。
+  /// 完整原文，个人开发版的本机默认值。
   full,
 
   /// 元数据与截断预览。
@@ -19,7 +21,9 @@ enum AppLogCapturePolicy {
 
 /// 全局捕获策略状态。进程内单例，静态可配。
 abstract final class AppLogCapturePolicyState {
-  static const defaultPolicy = AppLogCapturePolicy.sensitive;
+  static const defaultPolicy = AppEdition.personal
+      ? AppLogCapturePolicy.full
+      : AppLogCapturePolicy.sensitive;
   static AppLogCapturePolicy current = defaultPolicy;
 
   /// `content` 档的预览长度上限。

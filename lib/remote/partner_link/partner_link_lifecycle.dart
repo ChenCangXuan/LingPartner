@@ -10,133 +10,37 @@ import 'dart:io';
 import 'package:dsh_remote/dsh_remote.dart' show RemoteHost;
 
 import '../../data/partner_data_layer.dart';
-import '../../core/config/app_edition.dart';
-import '../../data/db/databases.dart' show PartnerDatabase;
 import '../../data/sync/office_library.dart';
-import '../../features/leads/domain/lead_models.dart';
-import 'partner_cloud_relay_settings.dart';
-import 'partner_link_account.dart';
 import 'partner_link_base.dart';
+import 'partner_link_connection.dart';
 import 'partner_link_identity.dart';
-import 'partner_link_secret_store.dart';
-import 'partner_local_link.dart';
 import 'partner_link_service.dart';
 import 'partner_link_sync_runtime.dart';
-import 'partner_online_client.dart';
-import 'partner_online_pairing.dart';
 import 'partner_link_transport.dart';
 import 'partner_network_preferences.dart';
-import 'partner_network_lifecycle.dart';
-import 'partner_work_preview.dart';
-import 'partner_phone_account.dart';
-import 'partner_work_route.dart';
-import 'partner_connection_pool.dart';
-import 'partner_work_preloader.dart';
 import 'partner_office_reads.dart';
+import 'partner_online_pairing.dart';
+import 'partner_phone_account.dart';
+import 'partner_work_preview.dart';
+import 'partner_work_route.dart';
+import 'partner_work_warmup.dart';
 import 'personal_replica_pump.dart';
 
-/// 手机设置页与冷启动共用同一个入口。包名沿用原有的凭据键，
-/// 平台仅供对端展示，不能把超过协议长度的社区版包名发给对端。
-final class PhonePartnerLink {
-  PhonePartnerLink({
-    required this.accountProvider,
-    PartnerLinkSecretStore? store,
-    PartnerWorkRoute? workRoute,
-    DateTime Function()? now,
-  }) : service = PartnerLinkService(
-         store: store ?? PlatformPartnerLinkSecretStore.deviceByPlatform(),
-         deviceLabel: '这台手机',
-         devicePlatform: 'android',
-         appChannel: AppEdition.package,
-         accountProvider: accountProvider,
-         workRoute: workRoute,
-         now: now,
-       );
-
-  final PartnerLinkAccountProvider accountProvider;
-  final PartnerLinkService service;
-
-  /// 只读本机当前账号的既有配对。不创建身份，也不在其他渠道补查或迁移。
-  /// 返回未绑定的本地运行时，由调用方核实启动仍有效后再启用。
-  Future<PartnerLinkSyncRuntime?> restore({
-    required PartnerDatabase database,
-    Directory? blobDirectory,
-  }) async {
-    final account = await accountProvider();
-    if (account == null) return null;
-    final saved = await service.current(
-      account: account.account,
-      origin: account.origin,
-    );
-    if (saved == null || !saved.scopes.contains(PartnerLinkScope.work)) {
-      return null;
-    }
-    final authority = PartnerLinkAuthority(
-      service,
-      account: saved.account,
-      origin: saved.origin,
-      accountProvider: accountProvider,
-      expectedSessionId: saved.sessionId,
-      generation: 1,
-      writable: false,
-    );
-    final relay = account.nearby
-        ? null
-        : await PartnerCloudRelaySettings(store: service.secretStore).load(
-            deviceId: saved.localDeviceId,
-            generation: authority.generation,
-          );
-    // 当面配对只授权查看工作，恢复凭据本身不触发跨端传输。
-    return PartnerLinkSyncRuntime.open(
-      database: database,
-      authority: authority,
-      scope: LeadScope(account: authority.workspace, persona: 'default'),
-      blobDirectory: blobDirectory,
-      cloudRelayConfig: relay,
-      autoStartCloudSync: false,
-      bindAsActive: false,
-    );
-  }
-}
+export 'partner_link_connection.dart' show PhonePartnerLink;
+export 'partner_work_warmup.dart' show PartnerWorkWarmupRuntime;
 
 /// 由唯一的应用容器提供实时数据层，异步恢复与预热均重新核对。
 mixin PartnerLinkLifecycle {
   PartnerDataLayer? get partnerDataLayer;
 
-  static final _account = remotePartnerLinkAccountProvider(
-    PartnerPhoneAccount.currentUser,
-  );
-  static Future<PartnerLinkAccountContext?> accountProvider() async =>
-      await NearbyDeviceLink(service).selected() ?? await _account();
-  // 服务的 current/check 会核实安装密钥、对端、权限和撤销记录。这里仅重读
-  // 当前选择，避免每次账号在场检查递归执行另一整套配对检查。
-  static Future<PartnerLinkAccountContext?> presenceProvider() async =>
-      await NearbyDeviceLink(service).selectionForVerification() ??
-      await _account();
-
-  static final _online = PartnerOnlineClient(
-    () => PartnerPhoneAccount.account,
-    () => service.secretStore,
-  );
-
-  static final _phone = PhonePartnerLink(
-    accountProvider: presenceProvider,
-    workRoute: PartnerWorkRoute(
-      resolve: _online.resolve,
-      pool: PartnerConnectionPool(),
-      allowRemoteReuse: () =>
-          PartnerNetworkPreferences.current.concurrency == 0,
-      onlineReady: (pairing) =>
-          _online.connected(pairing) ||
-          (_network?.cellular == true && PartnerPhoneAccount.account != null),
-      hasRemoteAccount: () => PartnerPhoneAccount.account != null,
-    ),
-  );
-  static PartnerLinkService get service => _phone.service;
+  static PartnerLinkService get service => PartnerPhoneConnection.service;
+  static Future<PartnerLinkAccountContext?> accountProvider() =>
+      PartnerPhoneConnection.accountProvider();
+  static Future<PartnerLinkAccountContext?> presenceProvider() =>
+      PartnerPhoneConnection.presenceProvider();
 
   // 退出账号、撤销或更换数据层时，迟到的读取不能重新启用旧连接。
   static int _revision = 0;
-  static PartnerNetworkLifecycle? _network;
   static PersonalReplicaPump? _replica;
 
   static Future<OfficeLibrary?> libraryFor(PartnerWorkPreview preview) async {
@@ -160,14 +64,14 @@ mixin PartnerLinkLifecycle {
         : null;
   }
 
-  static void refreshSoon() => _network?.schedule();
+  static void refreshSoon() => PartnerPhoneConnection.refreshSoon();
 
   Future<void> _warm({required bool changed, required bool wifi}) async {
     final epoch = _revision;
     if (changed) {
       await service.workRoute?.pool?.clear();
       PartnerOfficeReads.reset();
-      await _online.close();
+      await PartnerPhoneConnection.online.close();
     }
     final account = await accountProvider();
     if (account == null || epoch != _revision) return;
@@ -204,7 +108,7 @@ mixin PartnerLinkLifecycle {
   }
 
   Future<void> pairPartnerOnline(RemoteHost host) async {
-    await _online.enroll(service, host);
+    await PartnerPhoneConnection.online.enroll(service, host);
     await startPartnerSync();
   }
 
@@ -213,7 +117,7 @@ mixin PartnerLinkLifecycle {
     final pin = await PartnerServerPin.read(service.secretStore, pairing);
     if (pin == null) return '尚未配置外出连接。';
     await PartnerPhoneAccount.currentUser();
-    final peer = await _online.resolve(pairing);
+    final peer = await PartnerPhoneConnection.online.resolve(pairing);
     if (peer == null) return '外出服务未登录，已保留配对。';
     final probe = PartnerWorkRoute(
       resolve: (_) async => peer,
@@ -237,15 +141,14 @@ mixin PartnerLinkLifecycle {
     final revision = ++_revision;
     _replica?.stop();
     _replica = null;
-    _network?.dispose();
-    _network = null;
+    PartnerPhoneConnection.stopMonitoring();
     if (Platform.isAndroid) unawaited(PartnerNetworkPreferences.current.load());
     try {
       await PartnerLinkSyncRuntime.release();
       await PartnerPhoneAccount.currentUser();
       final layer = partnerDataLayer;
       if (revision != _revision || layer == null) return null;
-      final restored = await _phone.restore(
+      final restored = await PartnerPhoneConnection.phone.restore(
         database: layer.partnerDatabase,
         blobDirectory: Directory(
           '${layer.filesDir}${Platform.pathSeparator}blob_sync',
@@ -259,7 +162,7 @@ mixin PartnerLinkLifecycle {
       await PartnerLinkSyncRuntime.bind(restored);
       if (revision != _revision) return null;
       if (Platform.isAndroid) {
-        _network = PartnerNetworkLifecycle(_warm)..start();
+        PartnerPhoneConnection.startMonitoring(_warm);
       }
       return restored;
     } on Object {
@@ -278,36 +181,9 @@ mixin PartnerLinkLifecycle {
         credential: revoked,
       );
     }
-    _network?.dispose();
-    _network = null;
+    PartnerPhoneConnection.stopMonitoring();
     await service.workRoute?.pool?.clear();
-    await _online.close();
+    await PartnerPhoneConnection.online.close();
     await PartnerLinkSyncRuntime.release();
   }
-}
-
-/// 主控挂接入口。启动、配对成功、换网与授权撤销时各调用一次。
-final class PartnerWorkWarmupRuntime {
-  PartnerWorkWarmupRuntime._();
-
-  static PartnerWorkWarmup? _instance;
-
-  static PartnerWorkWarmup get instance => _instance ??= PartnerWorkWarmup(
-    service: PartnerLinkLifecycle.service,
-    accountProvider: PartnerLinkLifecycle.presenceProvider,
-  );
-
-  static Future<void> onStartup() => instance.onStartup();
-
-  static Future<void> onPaired() => instance.onPaired();
-
-  static Future<void> onNetworkChanged({required bool unmetered}) =>
-      instance.onNetworkChanged(unmetered: unmetered);
-
-  static Future<void> onAuthorizationRevoked({
-    PartnerLinkCredential? credential,
-  }) => instance.onAuthorizationRevoked(credential: credential);
-
-  /// 测试替换实例；传空恢复生产装配。
-  static void useForTest([PartnerWorkWarmup? warmup]) => _instance = warmup;
 }

@@ -26,7 +26,7 @@ import '../../core/logging/app_logger.dart';
 import '../../core/tts/tts_models.dart';
 import '../../core/tts/tts_read_aloud_controller.dart';
 import '../../core/tts/tts_text_sanitizer.dart';
-import '../partner_write_flow.dart' show ConfirmCardState;
+import 'confirm_card_state.dart' show ConfirmCardState;
 import 'partner_chat_view_models.dart' show PartnerMessage;
 
 /// 伙伴侧自动朗读的唯一入口（完整对话页与快聊浮窗共用）。

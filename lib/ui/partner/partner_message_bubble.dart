@@ -32,7 +32,7 @@ import '../../widgets/common/day_index.dart';
 import '../../widgets/common/inline_quote_card.dart';
 import '../../widgets/common/story_art.dart';
 import '../../widgets/common/story_art_scope.dart';
-import '../partner_write_flow.dart' show ConfirmCardPhase, ConfirmCardState;
+import 'confirm_card_state.dart' show ConfirmCardPhase, ConfirmCardState;
 import 'partner_present_cards.dart';
 import 'partner_chat_view_models.dart';
 import 'partner_context_anchor.dart';

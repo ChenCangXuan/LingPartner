@@ -18,7 +18,10 @@ import '../../../core/theme/smooth_corner.dart';
 import '../../../widgets/common/app_card.dart';
 import '../../../widgets/common/min_touch_target.dart';
 import '../remote_tool_fold_card.dart';
-import '../remote_workbench_models.dart';
+import '../models/remote_diff_models.dart';
+import '../models/remote_file_preview_request.dart';
+import '../models/remote_turn_artifacts.dart'
+    show remoteArtifactBaseName, remoteArtifactMimeOf;
 import 'remote_approval_card.dart';
 import 'remote_stream_row_builder.dart';
 import 'remote_tool_detail_blocks.dart';
