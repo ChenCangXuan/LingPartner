@@ -4,7 +4,9 @@
 
 手机上记下一句话，电脑上接着做。灵伙伴把对话、清单、提醒和交办进度放在一起，支持 Android 和 Windows。
 
-**[查看连接指南](docs/guides/远程连接-手机连电脑.md)　·　[提交问题](https://github.com/ChenCangXuan/LingPartner/issues/new?template=bug_report.yml)　·　[参与开发](CONTRIBUTING.md)**
+**[观看 48 秒短片](https://chencangxuan.is-a.dev/LingPartner/)　·　[查看连接指南](docs/guides/远程连接-手机连电脑.md)　·　[提交问题](https://github.com/ChenCangXuan/LingPartner/issues/new?template=bug_report.yml)　·　[参与开发](CONTRIBUTING.md)**
+
+[![观看灵伙伴产品演示，河畔换书会](docs/images/film-cover.jpg)](https://chencangxuan.is-a.dev/LingPartner/)
 
 ## 从一场换书会说起
 
