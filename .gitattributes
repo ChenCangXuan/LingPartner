@@ -1,0 +1,14 @@
+# Fixture checksums are byte-exact on every platform.
+/test/fixtures/report_digest/*.json text eol=lf
+
+# Keep vendored license wording and bytes, including original line endings and whitespace.
+assets/licenses/* -text whitespace=-blank-at-eol
+# Preserve Windows sources already stored as CRLF and check actual trailing blanks.
+*.dart whitespace=cr-at-eol
+
+# Brand sources are checked byte-for-byte against the approved archive.
+/assets/brand/app_icons/** -text
+/android/app/src/main/res/drawable-v26/lp_*_face.xml text eol=lf
+/android/app/src/main/res/mipmap-anydpi-v26/lp_*.xml text eol=lf
+/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml text eol=lf
+/android/app/src/main/res/values/colors.xml text eol=lf

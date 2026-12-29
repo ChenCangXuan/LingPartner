@@ -4,7 +4,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        灵伙伴目前处于预告阶段。用几句话描述你的想法就好，可以用虚构的例子。
+        欢迎说说你希望伙伴接手的事情。用虚构的例子描述操作和预期就好。
 
         请勿上传日志、截图或填写个人信息。安全问题请先看[安全反馈](https://github.com/a1286743184/LingPartner/blob/main/SECURITY.md)。
   - type: textarea

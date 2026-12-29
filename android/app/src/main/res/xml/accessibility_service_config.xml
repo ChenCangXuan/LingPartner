@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  观察用无障碍服务的配置（契约 08 章 8.1.2 节；验收 V1、V2、V30）。
+
+  两项必开、一项按需：
+
+  * canTakeScreenshot：打开后能调 takeScreenshot，不开时调用直接失败。
+    它是像素通道的唯一来源。
+  * canRetrieveWindowContent：打开后能读节点树与可见文本，不开时
+    rootInActiveWindow 为空。它是内容级信息的唯一来源（8.7.5 节）。
+  * flagRetrieveInteractiveWindows：打开后 getWindows() 与
+    TYPE_WINDOWS_CHANGED 可用。它是按需项，只在逐窗 secure 判定时开
+    （8.6.2 节：拿 windowId 的前提）。本工程在 onServiceConnected 里
+    也按需打开它，两处一致。
+
+  刻意不声明的能力：
+
+  * flagRequestTouchExplorationMode：会让服务能拦截或改写触摸事件，
+    观察不需要。
+  * flagRequestFilterKeyEvents：同上，键盘事件。
+  * flagRequestAccessibilityButton：无障碍快捷键。旧工程那个「音量键触发
+    智能录入」的服务用的正是这一类，与屏幕观察无关（8.11.5 节）。
+
+  notificationTimeout 取 200ms：太短会让事件风暴拖垮服务，太长会让
+  前台切换识别滞后。
+
+  事件类型只订三类：
+
+  * typeWindowStateChanged：前台切换，是 8.8.1 节的主路径。
+  * typeWindowContentChanged：内容变化信号，只用于「有变化」提示。
+  * typeWindowsChanged：只在开了交互窗口 flag 时才发，用于逐窗 secure 判定。
+
+  不订 typeViewClicked、typeViewTextChanged 等交互类事件：观察不读用户输入。
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeWindowsChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault|flagReportViewIds|flagRetrieveInteractiveWindows"
+    android:canRetrieveWindowContent="true"
+    android:canTakeScreenshot="true"
+    android:description="@string/accessibility_service_description"
+    android:notificationTimeout="200"
+    android:settingsActivity="com.dshpartner.dshpartner.MainActivity" />

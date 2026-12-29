@@ -1,0 +1,785 @@
+{
+  "synthetic": true,
+  "items": [
+    {
+      "id": "demo-1",
+      "summary": "录音按钮。新增了空状态示例，已验证。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-2",
+      "summary": "录音按钮。回归结果为 12 项通过，0 失败。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-3",
+      "summary": "录音按钮。已用虚构数据演示，操作记录可回看。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-4",
+      "summary": "录音按钮。单次选择和重复选择的结果一致。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-5",
+      "summary": "录音按钮。已修正排版，正常和窄屏均能读完。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-6",
+      "summary": "录音按钮。从上一版本升级后已保存内容仍可打开。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-7",
+      "summary": "录音按钮。说明和按键提示已同步更新。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-8",
+      "summary": "录音按钮。已验证重新启动后的默认状态。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-9",
+      "summary": "录音按钮。返回后焦点与选择保留，测试全部完成。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-10",
+      "summary": "录音按钮。新增对离线场景的说明，未进行在线调用。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-11",
+      "summary": "录音按钮。已检查说明中是否还有旧名称，结果为空。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-12",
+      "summary": "录音按钮。补充取消和重试的测试，全部通过。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-13",
+      "summary": "录音按钮。本轮完成，未改变既有配置。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-14",
+      "summary": "同网连接。新增了空状态示例，已验证。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-15",
+      "summary": "同网连接。回归结果为 12 项通过，0 失败。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-16",
+      "summary": "同网连接。已用虚构数据演示，操作记录可回看。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-17",
+      "summary": "同网连接。单次选择和重复选择的结果一致。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-18",
+      "summary": "同网连接。已修正排版，正常和窄屏均能读完。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-19",
+      "summary": "同网连接。从上一版本升级后已保存内容仍可打开。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-20",
+      "summary": "同网连接。说明和按键提示已同步更新。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-21",
+      "summary": "同网连接。已验证重新启动后的默认状态。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-22",
+      "summary": "同网连接。返回后焦点与选择保留，测试全部完成。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-23",
+      "summary": "同网连接。新增对离线场景的说明，未进行在线调用。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-24",
+      "summary": "同网连接。已检查说明中是否还有旧名称，结果为空。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-25",
+      "summary": "同网连接。补充取消和重试的测试，全部通过。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-26",
+      "summary": "同网连接。本轮完成，未改变既有配置。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-27",
+      "summary": "笔记搜索。新增了空状态示例，已验证。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-28",
+      "summary": "笔记搜索。回归结果为 12 项通过，0 失败。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-29",
+      "summary": "笔记搜索。已用虚构数据演示，操作记录可回看。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-30",
+      "summary": "笔记搜索。单次选择和重复选择的结果一致。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-31",
+      "summary": "笔记搜索。已修正排版，正常和窄屏均能读完。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-32",
+      "summary": "笔记搜索。从上一版本升级后已保存内容仍可打开。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-33",
+      "summary": "笔记搜索。说明和按键提示已同步更新。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-34",
+      "summary": "笔记搜索。已验证重新启动后的默认状态。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-35",
+      "summary": "笔记搜索。返回后焦点与选择保留，测试全部完成。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-36",
+      "summary": "笔记搜索。新增对离线场景的说明，未进行在线调用。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-37",
+      "summary": "笔记搜索。已检查说明中是否还有旧名称，结果为空。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-38",
+      "summary": "笔记搜索。补充取消和重试的测试，全部通过。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-39",
+      "summary": "笔记搜索。本轮完成，未改变既有配置。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-40",
+      "summary": "文件导出。新增了空状态示例，已验证。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-41",
+      "summary": "文件导出。回归结果为 12 项通过，0 失败。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-42",
+      "summary": "文件导出。已用虚构数据演示，操作记录可回看。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-43",
+      "summary": "文件导出。单次选择和重复选择的结果一致。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-44",
+      "summary": "文件导出。已修正排版，正常和窄屏均能读完。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-45",
+      "summary": "文件导出。从上一版本升级后已保存内容仍可打开。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-46",
+      "summary": "文件导出。说明和按键提示已同步更新。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-47",
+      "summary": "文件导出。已验证重新启动后的默认状态。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-48",
+      "summary": "文件导出。返回后焦点与选择保留，测试全部完成。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-49",
+      "summary": "文件导出。新增对离线场景的说明，未进行在线调用。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-50",
+      "summary": "文件导出。已检查说明中是否还有旧名称，结果为空。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-51",
+      "summary": "文件导出。补充取消和重试的测试，全部通过。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-52",
+      "summary": "文件导出。本轮完成，未改变既有配置。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-53",
+      "summary": "日程跨月。新增了空状态示例，已验证。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-54",
+      "summary": "日程跨月。回归结果为 12 项通过，0 失败。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-55",
+      "summary": "日程跨月。已用虚构数据演示，操作记录可回看。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-56",
+      "summary": "日程跨月。单次选择和重复选择的结果一致。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-57",
+      "summary": "日程跨月。已修正排版，正常和窄屏均能读完。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-58",
+      "summary": "日程跨月。从上一版本升级后已保存内容仍可打开。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-59",
+      "summary": "日程跨月。说明和按键提示已同步更新。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-60",
+      "summary": "日程跨月。已验证重新启动后的默认状态。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-61",
+      "summary": "日程跨月。返回后焦点与选择保留，测试全部完成。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-62",
+      "summary": "日程跨月。新增对离线场景的说明，未进行在线调用。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-63",
+      "summary": "日程跨月。已检查说明中是否还有旧名称，结果为空。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-64",
+      "summary": "日程跨月。补充取消和重试的测试，全部通过。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-65",
+      "summary": "日程跨月。本轮完成，未改变既有配置。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-66",
+      "summary": "消息草稿。新增了空状态示例，已验证。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-67",
+      "summary": "消息草稿。回归结果为 12 项通过，0 失败。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-68",
+      "summary": "消息草稿。已用虚构数据演示，操作记录可回看。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-69",
+      "summary": "消息草稿。单次选择和重复选择的结果一致。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-70",
+      "summary": "消息草稿。已修正排版，正常和窄屏均能读完。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-71",
+      "summary": "消息草稿。从上一版本升级后已保存内容仍可打开。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-72",
+      "summary": "消息草稿。说明和按键提示已同步更新。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-73",
+      "summary": "消息草稿。已验证重新启动后的默认状态。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-74",
+      "summary": "消息草稿。返回后焦点与选择保留，测试全部完成。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-75",
+      "summary": "消息草稿。新增对离线场景的说明，未进行在线调用。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-76",
+      "summary": "消息草稿。已检查说明中是否还有旧名称，结果为空。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-77",
+      "summary": "消息草稿。补充取消和重试的测试，全部通过。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-78",
+      "summary": "消息草稿。本轮完成，未改变既有配置。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-79",
+      "summary": "断线重连。新增了空状态示例，已验证。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-80",
+      "summary": "断线重连。回归结果为 12 项通过，0 失败。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-81",
+      "summary": "断线重连。已用虚构数据演示，操作记录可回看。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-82",
+      "summary": "断线重连。单次选择和重复选择的结果一致。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-83",
+      "summary": "断线重连。已修正排版，正常和窄屏均能读完。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-84",
+      "summary": "断线重连。从上一版本升级后已保存内容仍可打开。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-85",
+      "summary": "断线重连。说明和按键提示已同步更新。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-86",
+      "summary": "断线重连。已验证重新启动后的默认状态。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-87",
+      "summary": "断线重连。返回后焦点与选择保留，测试全部完成。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-88",
+      "summary": "断线重连。新增对离线场景的说明，未进行在线调用。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-89",
+      "summary": "断线重连。已检查说明中是否还有旧名称，结果为空。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-90",
+      "summary": "断线重连。补充取消和重试的测试，全部通过。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-91",
+      "summary": "断线重连。本轮完成，未改变既有配置。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-92",
+      "summary": "外观设置。新增了空状态示例，已验证。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-93",
+      "summary": "外观设置。回归结果为 12 项通过，0 失败。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-94",
+      "summary": "外观设置。已用虚构数据演示，操作记录可回看。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-95",
+      "summary": "外观设置。单次选择和重复选择的结果一致。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-96",
+      "summary": "外观设置。已修正排版，正常和窄屏均能读完。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-97",
+      "summary": "外观设置。从上一版本升级后已保存内容仍可打开。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-98",
+      "summary": "外观设置。说明和按键提示已同步更新。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-99",
+      "summary": "外观设置。已验证重新启动后的默认状态。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-100",
+      "summary": "外观设置。返回后焦点与选择保留，测试全部完成。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-101",
+      "summary": "外观设置。新增对离线场景的说明，未进行在线调用。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-102",
+      "summary": "外观设置。已检查说明中是否还有旧名称，结果为空。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-103",
+      "summary": "外观设置。补充取消和重试的测试，全部通过。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-104",
+      "summary": "外观设置。本轮完成，未改变既有配置。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-105",
+      "summary": "启动自检。新增了空状态示例，已验证。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-106",
+      "summary": "启动自检。回归结果为 12 项通过，0 失败。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-107",
+      "summary": "启动自检。已用虚构数据演示，操作记录可回看。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-108",
+      "summary": "启动自检。单次选择和重复选择的结果一致。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-109",
+      "summary": "启动自检。已修正排版，正常和窄屏均能读完。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-110",
+      "summary": "启动自检。从上一版本升级后已保存内容仍可打开。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-111",
+      "summary": "启动自检。说明和按键提示已同步更新。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-112",
+      "summary": "启动自检。已验证重新启动后的默认状态。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-113",
+      "summary": "启动自检。返回后焦点与选择保留，测试全部完成。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-114",
+      "summary": "启动自检。新增对离线场景的说明，未进行在线调用。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-115",
+      "summary": "启动自检。已检查说明中是否还有旧名称，结果为空。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-116",
+      "summary": "启动自检。补充取消和重试的测试，全部通过。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-117",
+      "summary": "启动自检。本轮完成，未改变既有配置。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-118",
+      "summary": "错误提示。新增了空状态示例，已验证。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-119",
+      "summary": "错误提示。回归结果为 12 项通过，0 失败。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-120",
+      "summary": "错误提示。已用虚构数据演示，操作记录可回看。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-121",
+      "summary": "错误提示。单次选择和重复选择的结果一致。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-122",
+      "summary": "错误提示。已修正排版，正常和窄屏均能读完。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-123",
+      "summary": "错误提示。从上一版本升级后已保存内容仍可打开。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-124",
+      "summary": "错误提示。说明和按键提示已同步更新。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-125",
+      "summary": "错误提示。已验证重新启动后的默认状态。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-126",
+      "summary": "错误提示。返回后焦点与选择保留，测试全部完成。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-127",
+      "summary": "错误提示。新增对离线场景的说明，未进行在线调用。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-128",
+      "summary": "错误提示。已检查说明中是否还有旧名称，结果为空。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-129",
+      "summary": "错误提示。补充取消和重试的测试，全部通过。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-130",
+      "summary": "错误提示。本轮完成，未改变既有配置。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-131",
+      "summary": "设备撤销。新增了空状态示例，已验证。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-132",
+      "summary": "设备撤销。回归结果为 12 项通过，0 失败。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-133",
+      "summary": "设备撤销。已用虚构数据演示，操作记录可回看。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-134",
+      "summary": "设备撤销。单次选择和重复选择的结果一致。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-135",
+      "summary": "设备撤销。已修正排版，正常和窄屏均能读完。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-136",
+      "summary": "设备撤销。从上一版本升级后已保存内容仍可打开。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-137",
+      "summary": "设备撤销。说明和按键提示已同步更新。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-138",
+      "summary": "设备撤销。已验证重新启动后的默认状态。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-139",
+      "summary": "设备撤销。返回后焦点与选择保留，测试全部完成。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-140",
+      "summary": "设备撤销。新增对离线场景的说明，未进行在线调用。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-141",
+      "summary": "设备撤销。已检查说明中是否还有旧名称，结果为空。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-142",
+      "summary": "设备撤销。补充取消和重试的测试，全部通过。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-143",
+      "summary": "设备撤销。本轮完成，未改变既有配置。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-144",
+      "summary": "数据同步。新增了空状态示例，已验证。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-145",
+      "summary": "数据同步。回归结果为 12 项通过，0 失败。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-146",
+      "summary": "数据同步。已用虚构数据演示，操作记录可回看。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-147",
+      "summary": "数据同步。单次选择和重复选择的结果一致。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-148",
+      "summary": "数据同步。已修正排版，正常和窄屏均能读完。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-149",
+      "summary": "数据同步。从上一版本升级后已保存内容仍可打开。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-150",
+      "summary": "数据同步。说明和按键提示已同步更新。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-151",
+      "summary": "数据同步。已验证重新启动后的默认状态。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-152",
+      "summary": "数据同步。返回后焦点与选择保留，测试全部完成。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-153",
+      "summary": "数据同步。新增对离线场景的说明，未进行在线调用。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-154",
+      "summary": "数据同步。已检查说明中是否还有旧名称，结果为空。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-155",
+      "summary": "数据同步。补充取消和重试的测试，全部通过。",
+      "state": "completed"
+    },
+    {
+      "id": "demo-156",
+      "summary": "数据同步。本轮完成，未改变既有配置。",
+      "state": "completed"
+    }
+  ]
+}

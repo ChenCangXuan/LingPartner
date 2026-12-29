@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 由 tools/build_app_icons.py 按定稿 LingPartner-icon.json 生成。 -->
+    <color name="lp_mono_background">#FCF6E9</color>
+    <color name="lp_paper_background">#FCF6E9</color>
+    <color name="lp_clay_background">#B24F32</color>
+    <color name="lp_ink_background">#282320</color>
+    <color name="lp_night_background">#26231F</color>
+    <color name="ic_launcher_background">@color/lp_mono_background</color>
+</resources>

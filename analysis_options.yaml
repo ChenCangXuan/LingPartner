@@ -1,0 +1,65 @@
+# This file configures the analyzer, which statically analyzes Dart code to
+# check for errors, warnings, and lints.
+#
+# The issues identified by the analyzer are surfaced in the UI of Dart-enabled
+# IDEs (https://dart.dev/tools#ides-and-editors). The analyzer can also be
+# invoked from the command line by running `flutter analyze`.
+
+# The following line activates a set of recommended lints for Flutter apps,
+# packages, and plugins designed to encourage good coding practices.
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+    # 工程内临时脚本与产物（`AGENTS` §8「临时文件放 PROJECT_DIR」）。
+    # 2026-11-06 实测：子代理在 `temp/` 下写的 Dart 一次性脚本会被
+    # `flutter analyze` 当正式代码扫，把 lint 门禁打红——那不是交付代码的问题。
+    # 真正的交付代码只在 `lib/`、`test/`、`scripts/`，这三处**不排除**。
+    - temp/**
+    # 同上，另一个临时目录名（`tmp/`）。2026-11-10 实测：别的会话在
+    # `tmp/probe_dsh_remote/` 下留了一个探针 Dart 文件，`avoid_print` ×5
+    # 把 lint 门禁打红——同样不是交付代码。
+    # **只排 `tmp/` 这一层**：`lib/`、`test/`、`scripts/` 三处仍然全扫。
+    - tmp/**
+    # 运行时临时产物与构建附属非交付目录
+    - .tmp/**
+    - docs/**
+    - dist/**
+    - runtime/**
+    # 独立开发期 AST 静态分析脚本（直接经 dart --packages 运行，不进应用依赖图）
+    - tools/**
+    # 归档产物目录（跨会话任务记录、探针脚本、截图）。2026-11-14 实测：
+    # AgentTasks 下的 _probes_*/criteria_probe*_test.dart 贡献了全工程 77 条
+    # info lint，全部来自一次性探针，不是交付代码。不排除它们，真实的
+    # lint_baseline 差分就会被这 77 条噪声淹没；排除后 lib/ test/ scripts/
+    # 仍然全扫，基线与新增判定才有效。
+    - AgentTasks/**
+    # vendored 第三方代码（契约 01 §1.5）：不编辑、不为它的 lint 负责。
+    # 它的 test/ 里有引用上游内部符号的用例，本该由上游仓库维护；
+    # 纳入本仓 analyze 会让 lint_baseline 永远差分失败。
+    # 只排除 test：lib 是被我们真实消费的代码，必须过 analyze。
+    - packages/dsh_client/test/**
+    # 同上，M0 引入的第二个 vendored 副本（契约 01 §1.7.3）。
+    # 它的 test/ 里引用上游 app 层与真实 Server 的用例（`@Tags(['live'])`），
+    # 本仓不跑也不修；lib/ 仍然全扫。
+    - packages/dsh_remote/test/**
+    - windows/**
+include: package:flutter_lints/flutter.yaml
+
+linter:
+  # The lint rules applied to this project can be customized in the
+  # section below to disable rules from the `package:flutter_lints/flutter.yaml`
+  # included above or to enable additional rules. A list of all available lints
+  # and their documentation is published at https://dart.dev/lints.
+  #
+  # Instead of disabling a lint rule for the entire project in the
+  # section below, it can also be suppressed for a single line of code
+  # or a specific dart file by using the `// ignore: name_of_lint` and
+  # `// ignore_for_file: name_of_lint` syntax on the line or in the file
+  # producing the lint.
+  rules:
+    # avoid_print: false  # Uncomment to disable the `avoid_print` rule
+    # prefer_single_quotes: true  # Uncomment to enable the `prefer_single_quotes` rule
+
+# Additional information about this file can be found at
+# https://dart.dev/guides/language/analysis-options

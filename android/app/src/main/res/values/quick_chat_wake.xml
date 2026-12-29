@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <bool name="quick_chat_assistant_available">false</bool>
+    <string name="quick_chat_keys_description">用于息屏时同时短按两个音量键打开快聊。只在试按期间或你打开快聊开关后识别。按键照常交给系统，不记录按键，不读取屏幕。可在通知与提醒的快聊设置中关闭。</string>
+    <string name="quick_chat_unlock">解锁后打开快聊</string>
+</resources>

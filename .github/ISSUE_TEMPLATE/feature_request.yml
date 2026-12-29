@@ -1,0 +1,36 @@
+name: 改进建议
+description: 提出使用场景、当前表现与期待结果
+title: "[建议] "
+labels: ["community", "enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        讨论草案留在个人笔记，公开议题只写可讨论的场景和影响。
+        涉及安全问题请使用项目根目录 `SECURITY.md` 的私密报告渠道。
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 使用场景
+      description: 你在什么情况下需要这项改进
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: 当前表现
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期待结果
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 提交前核对
+      options:
+        - label: 未包含聊天正文、账号、密钥或私人地址
+          required: true

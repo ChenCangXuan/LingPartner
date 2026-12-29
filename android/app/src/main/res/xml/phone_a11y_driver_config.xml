@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  屏幕操作载体的配置（契约 06 §6.3.7；载体表见 §6.3.1 的 A11yDriver 一行）。
+
+  三项必开：
+
+  * canRetrieveWindowContent：读当前界面的元素清单（screen_read 的 text 模式）。
+  * canPerformGestures：dispatchGesture 做点击、长按、滑动（screen_tap / screen_scroll）。
+  * canTakeScreenshot：API 30+ 的 takeScreenshot（screen_read 的 image 模式）。
+    坐标手势的前置条件就是「这一屏带过截图」——没有截图能力的设备上，
+    坐标模式必须如实报不可用，而不是把坐标当元素点。
+
+  刻意不声明的能力（与观察用服务同一套理由，§8.1.2）：
+
+  * flagRequestTouchExplorationMode / flagRequestFilterKeyEvents：
+    那两项能拦截用户输入，而屏幕族只做「点、滑、按键、读」。
+  * flagRetrieveInteractiveWindows：只操作当前活动窗口，不需要逐窗枚举。
+
+  事件类型只订 typeWindowStateChanged：本服务不靠事件驱动（屏幕族是按需读），
+  订它只是为了让系统在前后台切换时把服务叫醒一次，便于发现窗口已失效。
+
+  notificationTimeout 取 200ms，与观察服务一致。
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault|flagReportViewIds"
+    android:canPerformGestures="true"
+    android:canRetrieveWindowContent="true"
+    android:canTakeScreenshot="true"
+    android:description="@string/phone_a11y_description"
+    android:notificationTimeout="200"
+    android:settingsActivity="com.dshpartner.dshpartner.MainActivity" />

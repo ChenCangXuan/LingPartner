@@ -1,0 +1,115 @@
+{
+  "archive": "MainAgent_0017_LingPartner品牌交付定稿.zip",
+  "files": {
+    "LingPartner-icon.json": {
+      "archivePath": "App/LingPartner-icon.json",
+      "sha256": "c910d41f4979d9e7952733a824c3005f66fb9736fd62ad6f7975ec1c08dde996",
+      "bytes": 3722
+    },
+    "LingPartner-mono-symbol-1024.png": {
+      "archivePath": "App/mono/LingPartner-mono-symbol-1024.png",
+      "sha256": "fc677449c64eb06937d5b3a14df9cef38290c91bc09748c4613ccb0dd740d71d",
+      "bytes": 28750
+    },
+    "LingPartner-mono-squircle-1024.png": {
+      "archivePath": "App/mono/LingPartner-mono-squircle-1024.png",
+      "sha256": "d0aca0584ef63e6d056fb406bab09688b4f7ebb89d643ada03c68449440c49a7",
+      "bytes": 62388
+    },
+    "windows/LingPartner-mono.ico": {
+      "archivePath": "App/windows/LingPartner-mono.ico",
+      "sha256": "8956f673dc38c3426beee9bb0dc96179b1393935eda2478c5408de9bf067d2f4",
+      "bytes": 33683
+    },
+    "android/res/drawable-v26/lp_mono_face.xml": {
+      "archivePath": "App/android/res/drawable-v26/lp_mono_face.xml",
+      "sha256": "fc0b7057a8c6a572673224887706780b45ace04a812e18e2276a53fa59a8fd62",
+      "bytes": 1050
+    },
+    "android/res/mipmap-anydpi-v26/lp_mono.xml": {
+      "archivePath": "App/android/res/mipmap-anydpi-v26/lp_mono.xml",
+      "sha256": "a00e7736046270876d041da083c02942df3c7493a1887da5dc08164627c14284",
+      "bytes": 198
+    },
+    "LingPartner-paper-squircle-1024.png": {
+      "archivePath": "App/paper/LingPartner-paper-squircle-1024.png",
+      "sha256": "a133fe881effeab5d7559cb98116010e3078bad49640a8af776f2e0e2d9c8d4d",
+      "bytes": 61919
+    },
+    "windows/LingPartner-paper.ico": {
+      "archivePath": "App/windows/LingPartner-paper.ico",
+      "sha256": "ffbb7f65674845220c57ab89bf053942e944db22918c9e567cc21a4d32ec0716",
+      "bytes": 33497
+    },
+    "android/res/drawable-v26/lp_paper_face.xml": {
+      "archivePath": "App/android/res/drawable-v26/lp_paper_face.xml",
+      "sha256": "18ff0ec8ecd3e9a035a535af0ce71b41966e68e6c09004ec00c474f8656cdf3d",
+      "bytes": 1054
+    },
+    "android/res/mipmap-anydpi-v26/lp_paper.xml": {
+      "archivePath": "App/android/res/mipmap-anydpi-v26/lp_paper.xml",
+      "sha256": "ed154cb1ed7f4e8de8cabdd668f40918369c7fa5cdc474a2cf81965f6526bcfa",
+      "bytes": 199
+    },
+    "LingPartner-clay-squircle-1024.png": {
+      "archivePath": "App/clay/LingPartner-clay-squircle-1024.png",
+      "sha256": "ddaa6761ecb72f8efcdb887b9121df8876525862d3cae1dae81eca45e42e3532",
+      "bytes": 61410
+    },
+    "windows/LingPartner-clay.ico": {
+      "archivePath": "App/windows/LingPartner-clay.ico",
+      "sha256": "6b17d06b041fdbb1722ff832f1ac26f75f0bb7b1901be9869365d7f6ea6d5667",
+      "bytes": 33318
+    },
+    "android/res/drawable-v26/lp_clay_face.xml": {
+      "archivePath": "App/android/res/drawable-v26/lp_clay_face.xml",
+      "sha256": "30584496ef47b25cd0c5fcda4032de5cfc5079e309045f50fe67d95688947b94",
+      "bytes": 1054
+    },
+    "android/res/mipmap-anydpi-v26/lp_clay.xml": {
+      "archivePath": "App/android/res/mipmap-anydpi-v26/lp_clay.xml",
+      "sha256": "f92290d8a1e17e977c37fc7e45d292958fb39fcac7b91538a34c81d030ae7875",
+      "bytes": 198
+    },
+    "LingPartner-ink-squircle-1024.png": {
+      "archivePath": "App/ink/LingPartner-ink-squircle-1024.png",
+      "sha256": "a8814b03ba888570aaad360bb80cc014f54354c69e412c872cbfa39331213ab7",
+      "bytes": 62189
+    },
+    "windows/LingPartner-ink.ico": {
+      "archivePath": "App/windows/LingPartner-ink.ico",
+      "sha256": "7cc0de41ccd42c10c18dab1fe31b5443e8e0bd9eb04aa420f3ac0bbb34bcbcfe",
+      "bytes": 34395
+    },
+    "android/res/drawable-v26/lp_ink_face.xml": {
+      "archivePath": "App/android/res/drawable-v26/lp_ink_face.xml",
+      "sha256": "31d671abf49c2394df514ada6688828c0d681f938a062b71f2547457c666488e",
+      "bytes": 1050
+    },
+    "android/res/mipmap-anydpi-v26/lp_ink.xml": {
+      "archivePath": "App/android/res/mipmap-anydpi-v26/lp_ink.xml",
+      "sha256": "ce32294923bf02f4dd66721ba6c8549ce26aabf8bbb7dcc9f5113861e0b03e37",
+      "bytes": 197
+    },
+    "LingPartner-night-squircle-1024.png": {
+      "archivePath": "App/night/LingPartner-night-squircle-1024.png",
+      "sha256": "27eab31637cac4258247efd440ad4bd3d09ef2ed34638e0f9c8a1ff1a989cb01",
+      "bytes": 63115
+    },
+    "windows/LingPartner-night.ico": {
+      "archivePath": "App/windows/LingPartner-night.ico",
+      "sha256": "e130ae8347683ab2f0332e8f61a703dd4da6956cae6bf9cb1e9ee5e6ff5ef6b8",
+      "bytes": 34466
+    },
+    "android/res/drawable-v26/lp_night_face.xml": {
+      "archivePath": "App/android/res/drawable-v26/lp_night_face.xml",
+      "sha256": "f489779b46e713b952de6759f76dd08330485b483fef63354810e688c67318a4",
+      "bytes": 1054
+    },
+    "android/res/mipmap-anydpi-v26/lp_night.xml": {
+      "archivePath": "App/android/res/mipmap-anydpi-v26/lp_night.xml",
+      "sha256": "818775c29cf5e22793bac2ee014984fd73796218ce5e3938311caa3a7a0e9728",
+      "bytes": 199
+    }
+  }
+}

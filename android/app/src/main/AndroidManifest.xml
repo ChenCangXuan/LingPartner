@@ -1,0 +1,456 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- 契约 01 §1.8.2：15 项权限「全部申请，不得因可能被拒而排除」。
+         未授予时不是降级路径，而是「该功能要求权限 X，给出直达授权入口」（§1.8.1）。 -->
+
+    <!-- 1-2. 模型通道与引擎（必需） -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- 方案 A 本机自动化事件源（蓝牙设备连断设备名与 MAC 监听） -->
+    <uses-permission
+        android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- 3-4. 引擎宿主 FGS -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- 5. 伙伴宿主 FGS（dataSync 类型，§1.10 多 FGS 并存） -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- 6. 常驻通知与提醒（Android 13+ 运行时权限） -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 7. 引擎与唤醒链 -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- 8. 悬浮伙伴（核心产品形态；缺则给直达授权入口） -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- 9. 开机重建 FGS + 重调度闹钟 -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- 10-11. 锁屏/息屏精确唤醒（验收 S3 到点自动弹出） -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- 12. 全屏通知（辅助路径；Android 14+ 需用户手动） -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- 13. 电池白名单 -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- 14. 完整观察（第 8 章无障碍采集） -->
+    <uses-permission android:name="android.permission.BIND_ACCESSIBILITY_SERVICE" />
+    <!-- 15. 通知监听（BIND_NOTIFICATION_LISTENER_SERVICE 通过 service 声明表达，
+         见下方 NotificationListenerService；此处不重复声明 uses-permission，
+         因为它是绑定权限而非申请权限） -->
+    <!-- 契约 01 §1.8.2 末行：FOREGROUND_SERVICE_MEDIA_PROJECTION 明确不使用
+         （观察只走无障碍截图单通道），故不声明。 -->
+
+    <!-- ===== 非 15 项清单、但本工程运行必需的权限 ===== -->
+
+    <!-- 包 00 §13.6.1：安装未知来源 APK 的前提 -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- 包 00 §13.2.1：公共日志目录在 targetSdk=28 下靠 legacy storage 授权才可写 -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
+    <!-- 闹钟类应用身份（SET_ALARM 让精确闹钟在部分 ROM 上不被拦） -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+
+    <!-- ===== 手机 Worker 载体（契约 06 §6.3.1 载体表）=====
+         这四项都是「一次授权、一直默认」（§6.5.1），没有逐次确认；
+         未授予时工具照常存在，只是回 permission_revoked:<能力> 加一句可执行说明，
+         不摘工具、不改 schema。
+
+         - READ_SMS：短信三工具（SmsReader 走 Telephony.Sms 的 ContentResolver）。
+           **只要读**：本工程不发短信、不标已读、不删（发短信收敛到 handoff）。
+         - READ_MEDIA_IMAGES / READ_MEDIA_VIDEO：相册三工具。13+ 用这两项，
+           12 及以下用上面已声明的 READ_EXTERNAL_STORAGE（MediaReader 自己按版本分支）。
+         - PACKAGE_USAGE_STATS：App 行为两工具。它是 signature 权限，
+           系统设置里由用户手动开「使用情况访问」，checkSelfPermission 常恒真，
+           所以判据一律走 AppOpsManager（PhoneCapability.hasUsageStats）。 -->
+    <uses-permission android:name="android.permission.READ_SMS" />
+    <!-- 今晚安睡：核对家人未接与接听状态；不拨号、不挂断、不改网络。 -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+    <!-- V1.6-W6：经 Shizuku 授权后用于自动恢复并保活无障碍服务，不走 Root/无线 ADB -->
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+    <application
+        android:label="${appLabel}"
+        android:name=".PartnerApplication"
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules">
+        <!-- allowBackup=false 的理由（契约 01 §1.7 安全边界）：filesDir 下是
+             三个数据库与资料库原文，Android 系统备份会把它们整个复制一份；
+             宿主凭据在 Keystore 里，但导出包与资料库原文同样不该被系统带走。
+             这些都不是「用户想要的行为」，所以直接关掉备份，而不是配排除规则。 -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/LaunchTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize">
+            <!-- Specifies an Android theme to apply to this Activity as soon as
+                 the Android process has started. This theme is visible to the user
+                 while the Flutter UI initializes. After that, this theme continues
+                 to determine the Window background behind the Flutter UI. -->
+            <meta-data
+              android:name="io.flutter.embedding.android.NormalTheme"
+              android:resource="@style/NormalTheme"
+              />
+        </activity>
+        <activity-alias
+            android:name=".AppIconPaper"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/lp_paper"
+            android:label="${appLabel}"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".AppIconClay"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/lp_clay"
+            android:label="${appLabel}"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".AppIconInk"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/lp_ink"
+            android:label="${appLabel}"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".AppIconNight"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/lp_night"
+            android:label="${appLabel}"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <!-- 黑白是实际启动活动，其他四款用别名。MainActivity 不参与停用。 -->
+        <activity
+            android:name=".AppIconMono"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/lp_mono"
+            android:taskAffinity=""
+            android:label="${appLabel}"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- 助理由系统绑定。完整对话仍不允许覆盖锁屏。 -->
+        <service
+            android:name=".present.QuickChatAssistant"
+            android:enabled="@bool/quick_chat_assistant_available"
+            android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION">
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.voice_interaction"
+                android:resource="@xml/quick_chat_assistant" />
+        </service>
+        <service
+            android:name=".present.QuickChatSessionService"
+            android:enabled="@bool/quick_chat_assistant_available"
+            android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION" />
+        <!-- 独立按键服务不读取窗口、不请求手势。 -->
+        <service
+            android:name=".present.QuickChatKeyService"
+            android:exported="true"
+            android:label="${appLabel} 快聊按键"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/quick_chat_keys" />
+        </service>
+        <activity
+            android:name=".present.QuickChatUnlockActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=".quickchat.entry"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|uiMode" />
+        <!-- V1.6-W1 路线 B 跨应用透明快聊载体：复用唯一共享 FlutterEngine 与全应用唯一
+             PartnerConversationPage(quickOverlay)，不进最近任务，禁设 screenOrientation
+             以免在 Android 8.0 (minSdk=26) 透明窗下抛 Only fullscreen activities 崩溃。 -->
+        <activity
+            android:name=".PartnerQuickChatActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity=".quickchat"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.DSHPartner.TransparentOverlay"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize" />
+        <!-- Don't delete the meta-data below.
+             This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
+        <meta-data
+            android:name="flutterEmbedding"
+            android:value="2" />
+        <!-- 安装通道用 content:// URI 交给系统安装器：targetSdk 24+ 传 file:// 会抛
+             FileUriExposedException，authority 必须与 ApkInstallPlugin.FILE_PROVIDER_SUFFIX 一致。 -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileProvider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+        <!-- V1.6-W6：Shizuku/Sui 专属通道 Provider（仅 Shizuku/Sui，不含无线 ADB/Root） -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+        <!-- 伙伴宿主服务（契约 07 §7.3.1）：悬浮层与 Dart 宿主合并承载。
+             specialUse FGS 的理由：它是常驻在场能力的载体，不是 dataSync
+             那种批量同步。
+             **M0 起只有这一条 FGS**：内核运行时服务（原 DshService）随内核
+             代码一起删除（契约 01 §1.1.3 / §1.6.1），不再有「引擎挂了」与
+             「伙伴不在场」两个独立消失事件要区分。 -->
+
+
+        <!-- 锁屏 / 息屏伙伴卡（契约 07 §7.8.1、§7.8.2A）。
+             属性逐字搬 SymNex/AndroidManifest.xml:194-201（§7.8.2A「逐字搬」）：
+             showWhenLocked + turnScreenOn 让它在锁屏上可见并点亮屏幕；
+             excludeFromRecents + taskAffinity="" 让它不进最近任务。
+             singleTop（不是 SymNex 的 singleInstance）：§7.8.1 明确裁定，
+             理由是唤醒卡需要与悬浮层的窗口栈语义相容。 -->
+        <activity
+            android:name=".present.PartnerWakeActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode" />
+
+        <!-- 所有排程及重启重排均使用应用自己的显式 PendingIntent，不接收外部广播。 -->
+        <receiver
+            android:name=".present.AlarmReceiver"
+            android:exported="false" />
+
+        <!-- 开机重排接收器（§7.8.2A 逐字搬 BootReceiver）。
+             BOOT_COMPLETED 之外还接 QUICKBOOT_POWERON（部分厂商 ROM）与
+             MY_PACKAGE_REPLACED（升级后闹钟同样会丢）。 -->
+        <receiver
+            android:name=".present.BootReceiver"
+            android:exported="true"
+            android:directBootAware="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <service
+            android:name=".present.PartnerHostService"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Partner presence overlay and lightweight conversation host" />
+        </service>
+
+        <!-- 远控在线退后台轻量唤醒保活服务（对齐 dsh-go 97de736fb RemoteBackgroundService）。 -->
+        <service
+            android:name=".remote.RemoteBackgroundService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keep active remote tunnel alive in background" />
+        </service>
+
+        <!-- 观察用无障碍服务（契约 08 §8.1.2；V1、V2、V30）。
+             **零起点新建**（§8.11.5）：旧工程那个服务只做音量键触发智能录入，
+             与屏幕观察无关，不能作为起点。
+
+             三项配置按需打开（§8.1.2）：
+             - canTakeScreenshot：必开（像素通道唯一来源）；
+             - canRetrieveWindowContent：必开（内容级信息唯一来源）；
+             - flagRetrieveInteractiveWindows：按需（只在逐窗 secure 判定时开）。
+
+             **不声明** canRetrieveWindowContent 之外的任何额外能力：
+             本服务不拦截输入、不读通知、不做手势，权限面只要这两项。
+             `accessibilityFlags` 刻意不含 `flagRequestTouchExplorationMode`
+             与 `flagRequestFilterKeyEvents`——那两项会让服务能拦截用户输入，
+             而观察不需要那个能力。 -->
+        <service
+            android:name=".observe.PartnerAccessibilityService"
+            android:exported="true"
+            android:label="${appLabel} 观察"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <!-- 通知监听（契约 06 §6.3.1 载体表：NotificationListenerService）。
+             **没有 uses-permission**：BIND_NOTIFICATION_LISTENER_SERVICE 是绑定权限，
+             由这里的 permission 属性表达；用户在系统设置里手动开「通知使用权」。
+             通知三工具与拦截四工具都靠它：规则判定同步问 Dart（400ms 超时按放行），
+             状态全在 Dart（规则在 InterceptRuleStore、历史在 PhoneNotificationHub）。 -->
+        <service
+            android:name=".phone.NotificationAccessService"
+            android:exported="false"
+            android:label="${appLabel} 通知"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <receiver android:name=".schedule.PhoneFlowAlarmReceiver" android:exported="false" />
+        <receiver android:name=".schedule.PhoneFlowAlarmSystemReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 今晚安睡：系统来电筛选。只在有生效计划时放行家人、请求静音其他来电，
+             从不拒接；没有计划时交回系统默认。 -->
+        <service
+            android:name=".sleep.NightCallScreeningService"
+            android:exported="true"
+            android:label="${appLabel} 安睡"
+            android:permission="android.permission.BIND_SCREENING_SERVICE">
+            <intent-filter>
+                <action android:name="android.telecom.CallScreeningService" />
+            </intent-filter>
+        </service>
+
+        <!-- 今晚安睡本机事件：到时结束、开机重排、挂断后核对家人未接与稍后提醒。 -->
+        <receiver
+            android:name=".sleep.NightMissedCallReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.PHONE_STATE" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 屏幕操作载体（契约 06 §6.3.1 载体表：A11yDriver）。
+             **与上面观察用服务是两个独立服务**：那个只读，这个能点。
+             分开的理由是失控面——给观察服务加 dispatchGesture 等于让「看」和「动」
+             共用一个权限，任何一处判断失误都会变成对用户屏幕的实际操作。
+
+             能力按 §6.3.7 只需要三项：canRetrieveWindowContent（读元素清单）、
+             canPerformGestures（dispatchGesture 点/滑）、canTakeScreenshot（API30+
+             带图读屏，坐标手势的前置）。**不要** flagRequestFilterKeyEvents 或
+             flagRequestTouchExplorationMode：那两项能拦用户输入，而屏幕族不需要。 -->
+        <service
+            android:name=".phone.A11yDriver"
+            android:exported="true"
+            android:label="${appLabel} 屏幕操作"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/phone_a11y_driver_config" />
+        </service>
+
+        <!-- handoff 界面（契约 06 §6.5.2）：把手机交还用户，等「继续 / 停止」。
+             excludeFromRecents：它属于某一次任务，不是独立任务；
+             不设 singleTask：一次只有一个 handoff 在等，重复进来会盖掉前一次的 latch。 -->
+        <activity
+            android:name=".phone.HandoffActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode" />
+
+        <!-- 安装回调接收器（2026-11-11 从 SymNex 原样搬入）。
+             `ACTION_MY_PACKAGE_REPLACED` 是「安装完成后自动拉起应用」的唯一
+             可靠信号：应用被系统替换时进程已死，只有静态注册的
+             BroadcastReceiver 还能收到这条广播。 -->
+        <receiver
+            android:name=".InstallReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter android:priority="999">
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+            <intent-filter android:priority="999">
+                <action android:name="android.intent.action.PACKAGE_REPLACED" />
+                <data android:scheme="package" />
+            </intent-filter>
+        </receiver>
+    </application>
+    <!-- Required to query activities that can process text, see:
+         https://developer.android.com/training/package-visibility and
+         https://developer.android.com/reference/android/content/Intent#ACTION_PROCESS_TEXT.
+
+         In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT"/>
+            <data android:mimeType="text/plain"/>
+        </intent>
+    </queries>
+</manifest>

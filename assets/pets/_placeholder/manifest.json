@@ -1,0 +1,179 @@
+{
+  "packId": "_placeholder",
+  "packVersion": "0.0.1",
+  "contractVersion": 1,
+  "placeholder": true,
+  "avatar": {
+    "path": "avatar.png",
+    "sha256": "3bd337486337cf69b0fff38c49c0a606b70fb949260e0d8a3ca193fa8c851d07"
+  },
+  "static": {},
+  "stateSlots": [
+    "idle",
+    "listening",
+    "thinking",
+    "speaking",
+    "executing",
+    "waiting_confirmation"
+  ],
+  "shortEvents": [
+    "success",
+    "failure",
+    "reminder",
+    "greeting"
+  ],
+  "emotionIds": [
+    "neutral",
+    "happy",
+    "sad",
+    "surprised",
+    "thinking",
+    "sleepy",
+    "cheering",
+    "sorry"
+  ],
+  "assets": {
+    "neutral": {
+      "path": "emoji/neutral.png",
+      "sha256": "8dff366576546fdb5d32bd12f691abb150f3bfe46dae860b38bcdffb3ea81598",
+      "label": "平静"
+    },
+    "happy": {
+      "path": "emoji/happy.png",
+      "sha256": "bd704276bf0ed7c6b6bc22f235fef6462ff3b32df8980d4cf3ba7f1a4d159131",
+      "label": "开心"
+    },
+    "sad": {
+      "path": "emoji/sad.png",
+      "sha256": "32f4604c0cdf094f85c14b53485617f70d0c8d587d1099e9a3e3553098187108",
+      "label": "低落"
+    },
+    "surprised": {
+      "path": "emoji/surprised.png",
+      "sha256": "f7236438d5d921c7f0baf213b40de279a82f09ac78823653a7237ae5331508da",
+      "label": "惊讶"
+    },
+    "thinking": {
+      "path": "emoji/thinking.png",
+      "sha256": "eed76109c9e7a3630db9fb6c14f6b94d8bb996e783acb67e27e7f2a735ee996d",
+      "label": "思考"
+    },
+    "sleepy": {
+      "path": "emoji/sleepy.png",
+      "sha256": "585f1b790a5adee6e28b11b862fa393f6f39cdc9fa6ae706e38fc2248453f579",
+      "label": "困了"
+    },
+    "cheering": {
+      "path": "emoji/cheering.png",
+      "sha256": "b874e9181678f25fabc58e8e6ef74e536ae0bfc5349e3a8f9e50744b371c6ef9",
+      "label": "加油"
+    },
+    "sorry": {
+      "path": "emoji/sorry.png",
+      "sha256": "1cb887a0d001585d9c4d2d6c5d20462bd2c0aca9c5724bfc9ba45f5e3349bb90",
+      "label": "抱歉"
+    },
+    "event:success": {
+      "path": "event/success.webp",
+      "sha256": "6177bb759ed13a083fe1f7be4e48cfeb6bde13d73d4860e9ab7494238c6d43fd",
+      "format": "png-placeholder"
+    },
+    "event:failure": {
+      "path": "event/failure.webp",
+      "sha256": "f4fe971232f0edb378fefe98b79d9ef94293da6879423870f1612146a414ae38",
+      "format": "png-placeholder"
+    },
+    "event:reminder": {
+      "path": "event/reminder.webp",
+      "sha256": "b96dd80167fcf78c29a5ec690256ba731a778b3d47125fd5e04338f6564dd8b6",
+      "format": "png-placeholder"
+    },
+    "event:greeting": {
+      "path": "event/greeting.webp",
+      "sha256": "1b3a2e2e6424d4dc410f736a369b80b5a9ae3f14dbf24d95521f96a9cf2c0a05",
+      "format": "png-placeholder"
+    }
+  },
+  "stateSlots_assets": {
+    "idle": {
+      "animated": {
+        "path": "anim/idle.webp",
+        "sha256": "ff5a126d3c170e4a9892ddb95527597990d0d173aa5730899c279f8a194ac2e0",
+        "format": "animated-webp",
+        "frames": 10,
+        "durationMs": 100
+      },
+      "staticFrame": {
+        "path": "static/idle.png",
+        "sha256": "1720de0fd31ddec396035a11ee10e49a8ef740107a0ce7d33cd02ba4604049ef"
+      }
+    },
+    "listening": {
+      "animated": {
+        "path": "anim/listening.webp",
+        "sha256": "444ef176d4285ccb50e96fb1d432850a07858ce3351db89904cdce32d8ad7f15",
+        "format": "animated-webp",
+        "frames": 10,
+        "durationMs": 100
+      },
+      "staticFrame": {
+        "path": "static/listening.png",
+        "sha256": "9628106937f8cae1ec1c278eab3f2cd3677ba06fdc20a347a137de1b47253f5b"
+      }
+    },
+    "thinking": {
+      "animated": {
+        "path": "anim/thinking.webp",
+        "sha256": "7c9645d2f5f1f0c9292e9059f4b72d1fa38a1c66f7f0696819fcb2e2b2879c07",
+        "format": "animated-webp",
+        "frames": 10,
+        "durationMs": 100
+      },
+      "staticFrame": {
+        "path": "static/thinking.png",
+        "sha256": "b3a280bdc6a235bb54b2b32a78a2c872a0035d189426553284b2bba475b12e83"
+      }
+    },
+    "speaking": {
+      "animated": {
+        "path": "anim/speaking.webp",
+        "sha256": "15d89a32aee96c5d6f1b6020b2cda694262915cb104119391845c61cc073bbe2",
+        "format": "animated-webp",
+        "frames": 10,
+        "durationMs": 100
+      },
+      "staticFrame": {
+        "path": "static/speaking.png",
+        "sha256": "04081b08b853b19d6110243ca7d539603e1f3e07125afb9c35698becc0e82a4b"
+      }
+    },
+    "executing": {
+      "animated": {
+        "path": "anim/executing.webp",
+        "sha256": "1746f33258d87b496bd1547e1d74d230e8600e9ffbc6a8b802dcb881460fbe8b",
+        "format": "animated-webp",
+        "frames": 10,
+        "durationMs": 100
+      },
+      "staticFrame": {
+        "path": "static/executing.png",
+        "sha256": "4dfbb4c4736bb75a50fc1616e412f0c8fae3f8b8e79321bbf7696181fa345e1c"
+      }
+    },
+    "waiting_confirmation": {
+      "animated": {
+        "path": "anim/waiting_confirmation.webp",
+        "sha256": "336d8a5b91791a13b647adff207fc5f10dea0f363ed22a25bffb7659fbc195a9",
+        "format": "animated-webp",
+        "frames": 10,
+        "durationMs": 100
+      },
+      "staticFrame": {
+        "path": "static/waiting_confirmation.png",
+        "sha256": "47b47d2d9697d970027986ccc9f81c3fece1396e7a8c3a9578997dc7990fe9cb"
+      }
+    }
+  },
+  "animatedPlaceholder": true,
+  "frameCount": 10
+}
