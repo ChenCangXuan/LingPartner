@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#faf8f2">
+  <meta name="description" content="灵伙伴 LingPartner 是一款开源的手机与电脑双端 AI 伙伴。用 48 秒看看一场河畔换书会如何从手机待办变成电脑交付，再回到手上。">
+  <title>灵伙伴 LingPartner · 手机和电脑，同一个伙伴</title>
+  <link rel="icon" href="images/icon.png">
+  <style>
+  :root{--bg:#faf8f2;--ink:#24251f;--soft:#606359;--accent:#a83f21;--sep:#dedbd0}
+  *{box-sizing:border-box}
+  body{background:var(--bg);color:var(--ink);margin:0;font:17px/1.75 "PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif}
+  main,header,footer{width:min(1350px,90%);margin-inline:auto}
+  h1,h2,p{margin:0}a{color:inherit;text-decoration:none}a:hover{color:var(--accent)}
+  :focus-visible{outline:3px solid var(--accent);outline-offset:5px}
+  header,footer,.brand,nav,.cta,.caption{display:flex;align-items:center;justify-content:space-between;gap:24px}
+  header{padding:27px 0;border-bottom:1px solid var(--sep)}.brand{font:750 23px/1 Arial,sans-serif;letter-spacing:-.7px;gap:11px}
+  .brand img{width:43px;aspect-ratio:1}nav{font-size:15px;font-weight:600;gap:32px}
+  .arrow{display:inline-block;width:15px;height:15px;margin-left:5px;vertical-align:-1px}
+  .hero{display:grid;grid-template-columns:37% 59%;gap:4%;align-items:center;padding:clamp(64px,7vw,112px) 0}
+  .tag{display:flex;align-items:center;gap:11px;color:var(--accent);font-size:15px;font-weight:700;letter-spacing:.02em}
+  .tag:before{content:"";width:26px;height:3px;border-radius:6px;background:var(--accent)}
+  h1{font-size:clamp(46px,4.35vw,70px);line-height:1.19;font-weight:800;letter-spacing:-.052em;margin:21px 0 24px}
+  h1 span{color:var(--accent)}.intro{color:var(--soft);max-width:22em;font-size:clamp(16px,1.34vw,20px);line-height:1.8}
+  .cta{justify-content:start;gap:24px;margin-top:34px;font-size:16px;font-weight:650}
+  .primary{background:var(--ink);color:#fff;padding:13px 26px;border-radius:35px;transition:background .2s}
+  .primary:hover{background:var(--accent);color:#fff}.link{text-decoration:underline;text-decoration-color:#c4bcaa;text-underline-offset:7px}
+  figure{margin:0;min-width:0}video{display:block;width:100%;aspect-ratio:16/9;background:#f3eadb;border-radius:22px;box-shadow:0 26px 56px -34px #563e2866,0 0 0 1px #39332914}
+  .caption{font-size:14px;line-height:1.55;margin-top:19px;color:var(--soft);gap:8px}.caption a{white-space:nowrap;font-weight:600}
+  .chapters{display:grid;grid-template-columns:repeat(3,1fr);gap:5%;padding:49px 0 61px;border-top:1px solid var(--sep)}
+  .ch{font:italic 24px/1.3 Georgia,serif;color:var(--accent)}
+  h2{margin:12px 0 9px;font-size:23px;line-height:1.5;letter-spacing:-.03em}.chapters p{font-size:16px;color:var(--soft)}
+  footer{border-top:1px solid var(--sep);padding:24px 0 36px;color:var(--soft);font-size:14px;flex-wrap:wrap}footer nav{font-size:14px;gap:21px}
+  @media(max-width:970px){.hero{grid-template-columns:1fr;gap:38px;padding:48px 0}.intro{max-width:32em}.cta{margin-top:24px}h1{font-size:clamp(43px,7.5vw,69px)}.chapters{gap:35px}.chapters h2{font-size:20px}}
+  @media(max-width:640px){header{padding:18px 0}.brand{font-size:19px;gap:8px}.brand img{width:35px}nav{font-size:14px;gap:16px}nav .contribute{display:none}.hero{padding:36px 0;gap:30px}h1{margin:15px 0 16px;font-size:clamp(39px,10.6vw,56px)}.intro{font-size:16px}.tag{font-size:14px}.cta{font-size:15px;gap:20px}.primary{padding:11px 20px}video{border-radius:14px}.caption{font-size:12px;margin-top:13px}.chapters{grid-template-columns:1fr;gap:27px;padding:31px 0 37px}.chapters h2{display:inline-block;margin:0 0 9px 12px}.ch{font-size:19px}footer{gap:12px}}
+  </style>
+</head>
+<body>
+  <header>
+    <a href="./" class="brand"><img src="images/icon.png" alt="灵伙伴">LingPartner</a>
+    <nav aria-label="项目"><a href="https://github.com/ChenCangXuan/LingPartner/blob/main/CONTRIBUTING.md" class="contribute">参与开发</a><a href="https://github.com/ChenCangXuan/LingPartner">GitHub<svg class="arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></nav>
+  </header>
+  <main>
+    <section class="hero">
+      <div>
+        <div class="tag">灵伙伴社区版 · Android + Windows</div>
+        <h1>手机和电脑，<br><span>同一个伙伴。</span></h1>
+        <p class="intro">路上想到的事，随手记给灵伙伴。回到电脑查看进展，出门也能收到成果，接着改。</p>
+        <div class="cta"><a class="primary" href="https://github.com/ChenCangXuan/LingPartner#自行构建">从源码开始</a><a class="link" href="https://github.com/ChenCangXuan/LingPartner/issues/new/choose">反馈与建议</a></div>
+      </div>
+      <figure>
+        <video aria-label="河畔换书会，准备好了吗？灵伙伴产品短片" controls playsinline preload="metadata" poster="images/film-cover.jpg" width="1920" height="1080" style="height:auto">
+          <source src="lingpartner.mp4" type="video/mp4">
+          <track kind="captions" src="lingpartner.zh.vtt" srclang="zh" label="中文">
+          <a href="lingpartner.mp4">观看产品短片</a>
+        </video>
+        <figcaption class="caption"><span>河畔换书会 · 48 秒产品演示</span><a href="lingpartner.mp4" download="LingPartner.mp4">下载短片</a></figcaption>
+      </figure>
+    </section>
+    <section class="chapters" aria-label="可以做什么">
+      <article><span class="ch">01</span><h2>先记下来</h2><p>用对话整理待办和提醒。配置手机直连后，电脑离线时也能继续使用已配置的模型。</p></article>
+      <article><span class="ch">02</span><h2>在电脑上跟进</h2><p>配对自己的设备，查看每件事由谁跟进、已经做了什么、还有哪些决定在等你。</p></article>
+      <article><span class="ch">03</span><h2>拿到成果，接着改</h2><p>手机上对照两个版本，选中要改的那一份，把意见发回电脑。确认后再生成新版。</p></article>
+    </section>
+  </main>
+  <footer>
+    <span>灵伙伴 · 社区源码开放，模型与远程服务需自行配置。</span>
+    <nav aria-label="更多信息"><a href="https://github.com/ChenCangXuan/LingPartner/blob/main/CONTRIBUTING.md">贡献指南</a><a href="https://github.com/ChenCangXuan/LingPartner/blob/main/SECURITY.md">安全反馈</a><a href="https://github.com/ChenCangXuan/LingPartner/blob/main/assets/licenses/Brand.txt">品牌说明</a></nav>
+  </footer>
+</body>
+</html>
