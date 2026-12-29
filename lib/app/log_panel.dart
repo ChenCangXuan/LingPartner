@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../app/route_probe.dart';
+import 'route_probe.dart';
 import '../bootstrap/edition_ports.dart';
 import '../core/logging/app_logger.dart';
 import '../core/extensions/context_extension.dart';

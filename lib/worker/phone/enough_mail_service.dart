@@ -1,28 +1,16 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:enough_mail/enough_mail.dart';
-import 'package:flutter/foundation.dart' show visibleForTesting;
-import 'package:uuid/uuid.dart';
 
 import '../../router/tools/tool_support.dart';
+import 'enough_mail_delivery.dart';
+import 'enough_mail_mime.dart';
 import 'mail_accounts.dart';
-import 'mail_execution_gate.dart';
 import 'mail_service.dart';
 import 'phone_tool_support.dart';
 
-class _PreparedDelivery {
-  const _PreparedDelivery({
-    required this.message,
-    required this.messageId,
-    this.threadHeadersMissing = false,
-  });
-
-  final MimeMessage message;
-  final String messageId;
-  final bool threadHeadersMissing;
-}
+export 'enough_mail_delivery.dart' show selectSentMailbox;
 
 /// 把 enough_mail 的原始错误文本折成两个稳定失败码。
 ///
@@ -73,45 +61,6 @@ Future<T> _connected<T>(
       // 断开失败不影响本次结果。
     }
   }
-}
-
-// ---------------------------------------------------------------------------
-// 生产实现：enough_mail
-// ---------------------------------------------------------------------------
-
-/// 选「已发送」文件夹（D-01）：显式配置 → 会话标志位 → 名称匹配。
-///
-/// 用户在邮箱账号页填的 `sentFolder` 必须先生效，否则就是一个「界面给了
-/// 输入位、值被静默丢掉」的缺陷。三级优先级的顺序与实施计划 §7.2 A1 一致：
-///
-/// 1. 显式路径非空且与某个 [Mailbox.path] 相等（忽略大小写与首尾空白）；
-/// 2. 否则取带 [MailboxFlag.sent] 的会话标志位；
-/// 3. 再否则取名称或路径含 `sent` / `已发送` 的。
-///
-/// 三级都不命中返回 null，由调用方如实报 `sent_folder_missing`。
-@visibleForTesting
-Mailbox? selectSentMailbox(List<Mailbox> boxes, String? explicitPath) {
-  final String? explicit = explicitPath?.trim();
-  if (explicit != null && explicit.isNotEmpty) {
-    final String wanted = explicit.toLowerCase();
-    for (final Mailbox box in boxes) {
-      if (box.path.trim().toLowerCase() == wanted) return box;
-    }
-  }
-  for (final Mailbox box in boxes) {
-    if (box.hasFlag(MailboxFlag.sent)) return box;
-  }
-  for (final Mailbox box in boxes) {
-    final String name = box.name.toLowerCase();
-    final String path = box.path.toLowerCase();
-    if (name.contains('sent') ||
-        path.contains('sent') ||
-        name.contains('已发送') ||
-        path.contains('已发送')) {
-      return box;
-    }
-  }
-  return null;
 }
 
 /// enough_mail 3.0.0 的实现。
@@ -329,7 +278,7 @@ class EnoughMailService
     account,
     password,
     (MailClient client, ImapClient imap) async =>
-        _deliver(client, imap, account, _prepareSend(account, message)),
+        deliverMail(client, imap, account, prepareSend(account, message)),
   );
 
   @override
@@ -393,14 +342,13 @@ class EnoughMailService
       quoteOriginal: quoteOriginal,
       attachments: attachments,
     );
-    final _PreparedDelivery prepared = await _prepareReply(
-      client,
-      imap,
+    final PreparedMail prepared = prepareReply(
+      await _fetchFull(imap, id, client),
       account,
       payload,
       expectedRecipients: expectedRecipients,
     );
-    return _deliver(client, imap, account, prepared);
+    return deliverMail(client, imap, account, prepared);
   });
 
   @override
@@ -426,13 +374,12 @@ class EnoughMailService
       includeOriginalAttachments: includeOriginalAttachments,
       attachments: attachments,
     );
-    final _PreparedDelivery prepared = await _prepareForward(
-      client,
-      imap,
+    final PreparedMail prepared = prepareForward(
+      await _fetchFull(imap, id, client),
       account,
       payload,
     );
-    return _deliver(client, imap, account, prepared);
+    return deliverMail(client, imap, account, prepared);
   });
 
   @override
@@ -446,37 +393,22 @@ class EnoughMailService
     MailClient client,
     ImapClient imap,
   ) async {
-    final _PreparedDelivery prepared = switch (payload.verb) {
-      'reply' => await _prepareReply(
-        client,
-        imap,
+    final PreparedMail prepared = switch (payload.verb) {
+      'reply' => prepareReply(
+        await _fetchFull(imap, payload.originalId!, client),
         account,
         payload,
         messageId: messageId,
       ),
-      'forward' => await _prepareForward(
-        client,
-        imap,
+      'forward' => prepareForward(
+        await _fetchFull(imap, payload.originalId!, client),
         account,
         payload,
         messageId: messageId,
       ),
-      _ => _prepareSend(account, payload.outgoing!, messageId: messageId),
+      _ => prepareSend(account, payload.outgoing!, messageId: messageId),
     };
-    final ({String? failure, bool archived}) archive = await _archiveMessage(
-      client,
-      imap,
-      account,
-      prepared.message,
-    );
-    return MailSendOutcome(
-      state: 'sent',
-      messageId: messageId,
-      acceptedAt: acceptedAt ?? DateTime.now().toUtc().toIso8601String(),
-      archived: archive.archived,
-      archiveFailure: archive.failure,
-      threadHeadersMissing: prepared.threadHeadersMissing,
-    );
+    return archiveAcceptedMail(client, imap, account, prepared, acceptedAt);
   });
 
   // -- 内部 ----------------------------------------------------------------
@@ -571,13 +503,13 @@ class EnoughMailService
           folder: folder,
           uid: uid,
           subject: message.decodeSubject() ?? '',
-          senderName: _senderOf(message)?.personalName ?? '',
-          senderAddress: _senderOf(message)?.email ?? '',
+          senderName: mailSender(message)?.personalName ?? '',
+          senderAddress: mailSender(message)?.email ?? '',
           recipients: <String>[
             for (final MailAddress a in message.to ?? const <MailAddress>[])
               a.email,
           ],
-          receivedAt: _dateOf(message),
+          receivedAt: mailDate(message),
           sizeBytes: message.size ?? 0,
           flags: <String>[...?message.flags],
           hasAttachments: _hasAttachments(message),
@@ -655,8 +587,8 @@ class EnoughMailService
     return MailBodyView(
       mailId: id.encode(),
       subject: message.decodeSubject() ?? '',
-      senderName: _senderOf(message)?.personalName ?? '',
-      senderAddress: _senderOf(message)?.email ?? '',
+      senderName: mailSender(message)?.personalName ?? '',
+      senderAddress: mailSender(message)?.email ?? '',
       recipients: <String>[
         for (final MailAddress a in message.to ?? const <MailAddress>[])
           a.email,
@@ -665,7 +597,7 @@ class EnoughMailService
         for (final MailAddress a in message.cc ?? const <MailAddress>[])
           a.email,
       ],
-      receivedAt: _dateOf(message),
+      receivedAt: mailDate(message),
       body: truncated ? body.substring(0, maxChars) : body,
       bodyTruncated: truncated,
       html: html,
@@ -685,328 +617,6 @@ class EnoughMailService
           '',
       references: message.getHeaderValue('references'),
     );
-  }
-
-  _PreparedDelivery _prepareSend(
-    MailAccountRecord account,
-    MailOutgoing message, {
-    String? messageId,
-  }) {
-    final MessageBuilder builder = MessageBuilder();
-    builder.subject = message.subject;
-    builder.to = <MailAddress>[
-      for (final String address in message.to) MailAddress(null, address),
-    ];
-    if (message.cc.isNotEmpty) {
-      builder.cc = <MailAddress>[
-        for (final String address in message.cc) MailAddress(null, address),
-      ];
-    }
-    if (message.bcc.isNotEmpty) {
-      builder.bcc = <MailAddress>[
-        for (final String address in message.bcc) MailAddress(null, address),
-      ];
-    }
-    _fillBody(builder, message.body, message.bodyFormat);
-    _fillAttachments(builder, message.attachments);
-    return _finishPrepared(account, builder, messageId: messageId);
-  }
-
-  Future<_PreparedDelivery> _prepareReply(
-    MailClient client,
-    ImapClient imap,
-    MailAccountRecord account,
-    MailArchivePayload payload, {
-    String? messageId,
-    List<String>? expectedRecipients,
-  }) async {
-    final MimeMessage original = await _fetchFull(
-      imap,
-      payload.originalId!,
-      client,
-    );
-    final String originalId =
-        original.envelope?.messageId ??
-        original.getHeaderValue('message-id') ??
-        '';
-    final String? originalRefs = original.getHeaderValue('references');
-    final Set<String> seen = account.selfAddresses.toSet();
-    final List<String> to = <String>[];
-    final MailAddress? from = original.from == null || original.from!.isEmpty
-        ? null
-        : original.from!.first;
-    if (from != null && from.email.isNotEmpty) {
-      to.add(from.email);
-      seen.add(from.email.toLowerCase());
-    }
-    if (to.isEmpty) {
-      throw const MailToolFailure(PhoneToolCodes.mailNotFound, '原邮件没有可回复的发件人');
-    }
-    final List<String> cc = <String>[];
-    if (payload.replyAll) {
-      for (final MailAddress address in <MailAddress>[
-        ...?original.to,
-        ...?original.cc,
-      ]) {
-        final String key = address.email.toLowerCase();
-        if (key.isEmpty || seen.contains(key)) continue;
-        seen.add(key);
-        cc.add(address.email);
-      }
-    }
-    if (expectedRecipients != null &&
-        !_sameRecipients(expectedRecipients, <String>[...to, ...cc])) {
-      throw const MailSendRejectedException('reply_recipients_changed');
-    }
-    final MessageBuilder builder = MessageBuilder();
-    final String subject = original.decodeSubject() ?? '';
-    builder.subject = subject.toLowerCase().startsWith('re:')
-        ? subject
-        : 'Re: $subject';
-    builder.to = <MailAddress>[
-      for (final String address in to) MailAddress(null, address),
-    ];
-    if (cc.isNotEmpty) {
-      builder.cc = <MailAddress>[
-        for (final String address in cc) MailAddress(null, address),
-      ];
-    }
-    String text = payload.body;
-    if (payload.quoteOriginal) {
-      final String quoted = _quote(original);
-      if (quoted.isNotEmpty) text = '${payload.body}\n\n$quoted';
-    }
-    _fillBody(builder, text, 'text');
-    _fillAttachments(builder, payload.attachments);
-    if (originalId.isNotEmpty) {
-      builder.setHeader('In-Reply-To', originalId);
-      builder.setHeader(
-        'References',
-        originalRefs == null || originalRefs.isEmpty
-            ? originalId
-            : '$originalRefs $originalId',
-      );
-    }
-    return _finishPrepared(
-      account,
-      builder,
-      messageId: messageId,
-      threadHeadersMissing: originalId.isEmpty,
-    );
-  }
-
-  Future<_PreparedDelivery> _prepareForward(
-    MailClient client,
-    ImapClient imap,
-    MailAccountRecord account,
-    MailArchivePayload payload, {
-    String? messageId,
-  }) async {
-    final MimeMessage original = await _fetchFull(
-      imap,
-      payload.originalId!,
-      client,
-    );
-    final MessageBuilder builder = MessageBuilder();
-    final String subject = original.decodeSubject() ?? '';
-    builder.subject = subject.toLowerCase().startsWith('fwd:')
-        ? subject
-        : 'Fwd: $subject';
-    builder.to = <MailAddress>[
-      for (final String address in payload.to) MailAddress(null, address),
-    ];
-    if (payload.cc.isNotEmpty) {
-      builder.cc = <MailAddress>[
-        for (final String address in payload.cc) MailAddress(null, address),
-      ];
-    }
-    final String quoted = _quote(original);
-    final String text = payload.body.isEmpty
-        ? quoted
-        : '${payload.body}\n\n$quoted';
-    _fillBody(builder, text, 'text');
-    final List<MailAttachmentInput> all = <MailAttachmentInput>[
-      ...payload.attachments,
-    ];
-    if (payload.includeOriginalAttachments) {
-      final List<ContentInfo> infos = <ContentInfo>[];
-      original.collectContentInfo(ContentDisposition.attachment, infos, null);
-      for (final ContentInfo info in infos) {
-        final MimePart? part = original.getPart(info.fetchId);
-        final Uint8List? bytes = part?.decodeContentBinary();
-        if (bytes == null) continue;
-        all.add(
-          MailAttachmentInput(
-            filename: info.fileName ?? 'attachment',
-            mime: info.mediaType?.text ?? 'application/octet-stream',
-            bytes: bytes,
-          ),
-        );
-      }
-    }
-    _fillAttachments(builder, all);
-    return _finishPrepared(account, builder, messageId: messageId);
-  }
-
-  _PreparedDelivery _finishPrepared(
-    MailAccountRecord account,
-    MessageBuilder builder, {
-    String? messageId,
-    bool threadHeadersMissing = false,
-  }) {
-    final MimeMessage message = builder.buildMimeMessage();
-    final String resolvedId =
-        messageId ?? '<${const Uuid().v4()}@${_domainOf(account.email)}>';
-    message.setHeader('Message-ID', resolvedId);
-    message.from = <MailAddress>[_addressOf(account)];
-    return _PreparedDelivery(
-      message: message,
-      messageId: resolvedId,
-      threadHeadersMissing: threadHeadersMissing,
-    );
-  }
-
-  bool _sameRecipients(List<String> left, List<String> right) {
-    final Set<String> first = normalizedMailAddresses(left);
-    final Set<String> second = normalizedMailAddresses(right);
-    return first.length == second.length && first.containsAll(second);
-  }
-
-  Future<MailSendOutcome> _deliver(
-    MailClient client,
-    ImapClient imap,
-    MailAccountRecord account,
-    _PreparedDelivery prepared,
-  ) async {
-    try {
-      await client.sendMessage(
-        prepared.message,
-        from: _addressOf(account),
-        appendToSent: false,
-      );
-    } on SmtpException catch (error) {
-      if (_isPermanentSmtpFailure(error)) {
-        throw const MailSendRejectedException('smtp_rejected');
-      }
-      throw MailToolFailure(
-        PhoneToolCodes.mailUnreachable,
-        error.message ?? 'smtp',
-      );
-    } on MailException catch (error) {
-      if (_isPermanentSmtpFailure(error)) {
-        throw const MailSendRejectedException('smtp_rejected');
-      }
-      rethrow;
-    }
-    final String acceptedAt = DateTime.now().toUtc().toIso8601String();
-    final ({String? failure, bool archived}) archive = await _archiveMessage(
-      client,
-      imap,
-      account,
-      prepared.message,
-    );
-    return MailSendOutcome(
-      state: 'sent',
-      messageId: prepared.messageId,
-      acceptedAt: acceptedAt,
-      archived: archive.archived,
-      archiveFailure: archive.failure,
-      threadHeadersMissing: prepared.threadHeadersMissing,
-    );
-  }
-
-  bool _isPermanentSmtpFailure(Object error) {
-    if (error is SmtpException) {
-      return error.response.type == SmtpResponseType.fatalError;
-    }
-    if (error is MailException && error.details is SmtpResponse) {
-      return (error.details as SmtpResponse).type ==
-          SmtpResponseType.fatalError;
-    }
-    return false;
-  }
-
-  Future<({String? failure, bool archived})> _archiveMessage(
-    MailClient client,
-    ImapClient imap,
-    MailAccountRecord account,
-    MimeMessage message,
-  ) async {
-    try {
-      final List<Mailbox> boxes =
-          client.mailboxes ?? await client.listMailboxes();
-      final Mailbox? sent = selectSentMailbox(boxes, account.sentFolder);
-      if (sent == null) {
-        return (archived: false, failure: 'sent_folder_missing');
-      }
-      await imap.appendMessage(
-        message,
-        flags: const <String>[MessageFlags.seen],
-        targetMailbox: sent,
-      );
-      return (archived: true, failure: null);
-    } on Object catch (error) {
-      return (archived: false, failure: 'append_failed:${error.runtimeType}');
-    }
-  }
-
-  void _fillBody(MessageBuilder builder, String body, String format) {
-    if (format == 'html') {
-      builder.addTextHtml(body);
-    } else {
-      builder.addTextPlain(body);
-    }
-  }
-
-  void _fillAttachments(
-    MessageBuilder builder,
-    List<MailAttachmentInput> items,
-  ) {
-    for (final MailAttachmentInput item in items) {
-      builder.addBinary(
-        item.bytes,
-        MediaType.guessFromFileName(item.filename),
-        filename: item.filename,
-      );
-    }
-  }
-
-  String _quote(MimeMessage original) {
-    String body = original.decodeTextPlainPart() ?? '';
-    if (body.trim().isEmpty) body = original.decodeContentText() ?? '';
-    if (body.isEmpty) return '';
-    final String clipped = body.length > kMailQuoteChars
-        ? body.substring(0, kMailQuoteChars)
-        : body;
-    final StringBuffer buffer = StringBuffer();
-    buffer.writeln('-------- 原邮件 --------');
-    buffer.writeln('From: ${_senderOf(original)?.email ?? ''}');
-    buffer.writeln('Date: ${_dateOf(original)}');
-    buffer.writeln('Subject: ${original.decodeSubject() ?? ''}');
-    buffer.writeln();
-    for (final String line in clipped.split('\n')) {
-      buffer.writeln('> $line');
-    }
-    return buffer.toString().trimRight();
-  }
-
-  MailAddress _addressOf(MailAccountRecord account) => MailAddress(
-    account.displayName.isEmpty ? null : account.displayName,
-    account.email,
-  );
-
-  MailAddress? _senderOf(MimeMessage message) {
-    final List<MailAddress>? from = message.from;
-    if (from != null && from.isNotEmpty) return from.first;
-    return message.sender;
-  }
-
-  String _dateOf(MimeMessage message) {
-    final DateTime? date = message.decodeDate();
-    if (date != null) return date.toUtc().toIso8601String();
-    final String? internal = message.internalDate;
-    if (internal != null && internal.isNotEmpty) return internal;
-    return '';
   }
 
   bool _hasAttachments(MimeMessage message) {
@@ -1041,11 +651,6 @@ class EnoughMailService
         text == 'application/xml' ||
         text == 'application/csv' ||
         text == 'text/csv';
-  }
-
-  static String _domainOf(String email) {
-    final int at = email.indexOf('@');
-    return at < 0 ? 'localhost' : email.substring(at + 1);
   }
 
   static int? _parseBeforeUid(String? raw) {

@@ -14,7 +14,7 @@ import '../../../core/theme/semantic_colors.dart';
 import '../../../widgets/common/min_touch_target.dart';
 import '../../../widgets/common/rich_markdown/code_block.dart';
 import '../remote_long_text_page.dart';
-import '../remote_workbench_models.dart';
+import '../models/remote_diff_models.dart';
 import 'remote_stream_bubbles.dart';
 import 'remote_stream_empty_and_headers.dart';
 import 'remote_stream_scroll_mechanics.dart';

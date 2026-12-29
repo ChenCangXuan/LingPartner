@@ -37,7 +37,10 @@ typedef InspectorProbe = Future<Map<String, Object?>> Function(String, String?);
 abstract interface class OwnerPorts {
   Widget devTools();
   Widget uploadCard();
-  Widget logStorageControl({required bool shared,required Future<void> Function() onReturn});
+  Widget logStorageControl({
+    required bool shared,
+    required Future<void> Function() onReturn,
+  });
   List<LocalTool> diagnosticTools();
   Future<ModelCatalog?> loadCatalog();
   String get catalogScope;

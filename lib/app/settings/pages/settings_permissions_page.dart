@@ -68,16 +68,15 @@ enum _PermRow {
   };
 }
 
-/// 从独立页面查看权限，返回时让调用方重新探测授权结果。
-Future<void> openPermissionsOverview(NavigatorState navigator) =>
-    navigator.push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => const Scaffold(body: SettingsPermissionsPage()),
-      ),
-    );
-
 /// 系统权限与执行信任总览页。
 class SettingsPermissionsPage extends StatefulWidget {
+  /// 独立打开权限总览时保留调用页面和滚动位置。设置中心仍可内嵌本页。
+  static const routeName = '/settings/permissions';
+  static const routes = <String, WidgetBuilder>{routeName: _standalone};
+
+  static Widget _standalone(BuildContext context) =>
+      const Scaffold(body: SettingsPermissionsPage());
+
   const SettingsPermissionsPage({
     super.key,
     this.permissions = const PermissionChannel(),

@@ -20,7 +20,7 @@ import '../../present/pack_prefs.dart' show PartnerSeatSize;
 import '../../present/presentation_state.dart'
     show PresentationState, PresentationTier;
 import '../../router/session_window.dart' show SessionEntry, SessionEntryKind;
-import '../partner_write_flow.dart' show ConfirmCardState;
+import 'confirm_card_state.dart' show ConfirmCardState;
 import 'partner_collection_state.dart' show CollectionMessage;
 import 'partner_context_anchor.dart' show PartnerContextAnchor;
 

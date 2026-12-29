@@ -36,7 +36,7 @@ import 'remote_sessions_drawer.dart'
         kRemoteDrawerRowHeightSingleLine,
         nextRemoteFamilyChildLimit,
         sliceRemoteFamilyChildren;
-import 'remote_workbench_models.dart';
+import 'models/remote_session_summary.dart';
 
 import 'package:dshpartner/core/theme/app_icons.dart';
 

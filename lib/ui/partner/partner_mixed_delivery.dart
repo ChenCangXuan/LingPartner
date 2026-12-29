@@ -10,7 +10,7 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/theme/partner_typography.dart';
 import '../../widgets/common/app_button.dart';
 import '../../writechain/resolve_ui.dart';
-import '../partner_write_flow.dart' show ConfirmCardPhase, ConfirmCardState;
+import 'confirm_card_state.dart' show ConfirmCardPhase, ConfirmCardState;
 import 'partner_card_parts.dart';
 import 'partner_chat_view_models.dart';
 import 'partner_collection.dart';

@@ -1,4 +1,4 @@
-/// 仅保存明确选择的本机调试档位，未设置或无法读取时使用社区默认值。
+/// 仅保存明确选择的本机调试档位，未设置或无法读取时使用当前构建的默认值。
 library;
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -17,7 +17,7 @@ class LogCapturePolicyStore {
   Future<SharedPreferences> get _prefs async =>
       _injected ?? await SharedPreferences.getInstance();
 
-  /// 读档位。没存过 / 值非法 / 任何异常都使用摘要，**永不抛**。
+  /// 读档位。没存过 / 值非法 / 任何异常都使用版本默认值，**永不抛**。
   Future<AppLogCapturePolicy> read() async {
     try {
       final SharedPreferences p = await _prefs;
@@ -44,7 +44,7 @@ class LogCapturePolicyStore {
   /// 序列化：直接用枚举名（`full` / `content` / `sensitive`）。
   static String encode(AppLogCapturePolicy policy) => policy.name;
 
-  /// 反序列化：只认三值闭集；大小写不敏感，其余一律返回 null（调用方回落到摘要）。
+  /// 反序列化：只认三值闭集；大小写不敏感，其余一律返回 null（调用方使用版本默认值）。
   static AppLogCapturePolicy? decode(String raw) {
     final String value = raw.trim().toLowerCase();
     for (final AppLogCapturePolicy policy in AppLogCapturePolicy.values) {

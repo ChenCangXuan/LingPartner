@@ -14,7 +14,7 @@ import '../../../core/theme/partner_token_colors.dart';
 import '../../../core/theme/partner_typography.dart';
 import '../../../core/theme/semantic_colors.dart';
 import '../../../widgets/common/min_touch_target.dart';
-import '../remote_workbench_models.dart';
+import '../models/remote_session_models.dart';
 
 import 'package:dshpartner/core/theme/app_icons.dart';
 import 'package:dshpartner/core/theme/smooth_corner.dart';

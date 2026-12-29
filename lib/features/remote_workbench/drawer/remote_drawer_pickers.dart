@@ -11,7 +11,7 @@ import '../../../widgets/common/app_choice_field.dart';
 import '../../../widgets/common/app_bottom_sheet.dart';
 import '../../../widgets/common/app_center_dialog.dart';
 import '../remote_detail_widgets.dart';
-import '../remote_workbench_models.dart';
+import '../models/remote_session_models.dart';
 import 'remote_drawer_family_logic.dart';
 import 'remote_drawer_row_actions.dart';
 

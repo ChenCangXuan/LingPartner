@@ -17,7 +17,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/partner_token_colors.dart';
 import '../../task/presentation/drag/task_drag_controller.dart'
     show TaskDragController;
-import '../remote_workbench_models.dart';
+import '../models/remote_session_models.dart';
 import 'remote_drawer_family_logic.dart';
 import 'remote_drawer_workspace_list.dart'
     show RemoteDrawerWorkspaceFolderHeader;

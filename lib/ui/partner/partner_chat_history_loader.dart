@@ -36,7 +36,7 @@ import '../../router/session_registry.dart'
 import '../../router/session_window.dart' show SessionEntry, SessionEntryKind, SessionWindow;
 import '../../router/session_window_session.dart';
 import '../../writechain/proposal_store.dart' show ProposalStore;
-import '../partner_write_flow.dart' show ConfirmCardState;
+import 'confirm_card_state.dart' show ConfirmCardState;
 import 'partner_chat_view_models.dart';
 import 'partner_present_store.dart';
 import 'partner_context_anchor.dart' show PartnerContextAnchor;

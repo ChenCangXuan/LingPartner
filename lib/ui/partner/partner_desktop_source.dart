@@ -29,7 +29,7 @@ import '../../services/file_library/chat_attachment_service.dart'
 import '../../widgets/common/partner_model_manager.dart' show ModelCommand;
 import '../../widgets/common/quote_aware_text_editing_controller.dart';
 import '../../writechain/confirm_card.dart' show ConfirmCardSummary;
-import '../partner_write_flow.dart' show ConfirmCardPhase, ConfirmCardState;
+import 'confirm_card_state.dart' show ConfirmCardPhase, ConfirmCardState;
 import 'partner_chat_view_models.dart';
 import 'partner_check_attempts.dart';
 import 'partner_collection_state.dart';

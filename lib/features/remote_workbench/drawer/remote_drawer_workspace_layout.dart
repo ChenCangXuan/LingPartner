@@ -11,7 +11,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../../../remote/remote_drawer_layout_store.dart';
-import '../remote_workbench_models.dart';
+import '../models/remote_session_models.dart';
 import 'remote_drawer_family_logic.dart';
 import 'remote_drawer_workspace_drag.dart';
 

@@ -10,11 +10,12 @@ import 'dart:async';
 
 import 'partner_device_exchange.dart';
 import 'partner_link_base.dart';
+import 'partner_link_connection.dart';
 import 'partner_link_identity.dart';
 import 'partner_link_service.dart';
 import 'partner_link_transport.dart';
-import 'partner_work_cache.dart';
 import 'partner_office_reads.dart';
+import 'partner_work_cache.dart';
 import 'partner_work_preview.dart';
 
 /// 测试或嵌入时可替换的当前配对来源。生产留空，按本机账号与配对读取。
@@ -298,4 +299,30 @@ final class PartnerWorkWarmup {
     // 每场读完即写入，后续调用者可以直接使用，不再二次写入。
     return (roots: roots, sessions: const <Map<String, Object?>>[]);
   }
+}
+
+/// 主控挂接入口。启动、配对成功、换网与授权撤销时各调用一次。
+final class PartnerWorkWarmupRuntime {
+  PartnerWorkWarmupRuntime._();
+
+  static PartnerWorkWarmup? _instance;
+
+  static PartnerWorkWarmup get instance => _instance ??= PartnerWorkWarmup(
+    service: PartnerPhoneConnection.service,
+    accountProvider: PartnerPhoneConnection.presenceProvider,
+  );
+
+  static Future<void> onStartup() => instance.onStartup();
+
+  static Future<void> onPaired() => instance.onPaired();
+
+  static Future<void> onNetworkChanged({required bool unmetered}) =>
+      instance.onNetworkChanged(unmetered: unmetered);
+
+  static Future<void> onAuthorizationRevoked({
+    PartnerLinkCredential? credential,
+  }) => instance.onAuthorizationRevoked(credential: credential);
+
+  /// 测试替换实例；传空恢复生产装配。
+  static void useForTest([PartnerWorkWarmup? warmup]) => _instance = warmup;
 }

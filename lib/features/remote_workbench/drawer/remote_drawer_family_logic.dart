@@ -4,7 +4,8 @@ library;
 import 'dart:math' as math;
 
 import '../../../core/theme/app_spacing.dart';
-import '../remote_workbench_models.dart';
+import '../models/remote_session_models.dart';
+import '../models/remote_session_summary.dart';
 
 /// 抽屉刷新节拍：打开期间每 15 秒拉一次会话列表（任务书 §4.1.6）。
 const Duration kRemoteDrawerRefreshInterval = Duration(seconds: 15);

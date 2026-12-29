@@ -13,7 +13,7 @@ import '../../../core/theme/partner_typography.dart';
 import '../../../core/theme/semantic_colors.dart';
 import '../../../widgets/common/app_button.dart';
 import '../../../widgets/common/app_card.dart';
-import '../remote_workbench_models.dart';
+import '../models/remote_session_summary.dart';
 import 'remote_stream_row_builder.dart';
 
 import 'package:dshpartner/core/theme/app_icons.dart';
