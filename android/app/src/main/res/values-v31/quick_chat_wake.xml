@@ -1,0 +1,4 @@
+<resources>
+    <!-- Android 12 起，助理与语音识别提供方独立选择。不替换旧系统的听写服务。 -->
+    <bool name="quick_chat_assistant_available">true</bool>
+</resources>

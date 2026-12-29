@@ -1,21 +1,40 @@
-# 参与灵伙伴
+# 参与灵伙伴社区版
 
-现在最有帮助的是一个具体的使用场景。你可以直接[填写场景反馈](https://github.com/ChenCangXuan/LingPartner/issues/new?template=idea.yml)，也可以先看[已有讨论](https://github.com/ChenCangXuan/LingPartner/issues)。
+欢迎提交问题、改进与文档。公开仓库不包含个人版入口、私有配置或内部队列，请仅在公开源码目录构建与测试。
 
-## 说说你想省下的那一步
+## 反馈与诊断
 
-比如，周一要把上周五场会议里的决定拼成一份待办。你希望伙伴先归并重复事项，列出互相矛盾的时间，只有涉及改期或对外发送时再问你。
+反馈入口：手机「设置 → 日志与更新 → 运行日志」，电脑「设置 → 设备与配合 → 运行日志」。提交前请按 [社区反馈与贡献](docs/guides/社区反馈与贡献.md) 脱敏，不上传正文、账号凭据、私钥或签名配置文件。连接与自建服务问题先对照 [远程连接-手机连电脑](docs/guides/远程连接-手机连电脑.md)。
 
-写清楚原来要做什么、最费心的地方、什么结果才算做好。如果还说不清理想的做法，只写遇到的麻烦也可以。
+## 本地构建验证
 
-## 当前能参与什么
+使用系统 Flutter SDK 与 JDK 17，先以 `--dry-run` 检查命令，再按需实际构建：
 
-- 欢迎讨论使用场景、指出文档错误，或用文字描述界面中难理解的地方。
-- 产品源码公开前，仓库暂时只接受介绍与文档方面的修改。暂时没有可供下载的安装包。
-- 请使用虚构示例，省去真实姓名、公司名、私人路径、对话、文件和账号信息。涉及安全问题请看[安全反馈](SECURITY.md)。
+```sh
+python -X utf8 -B scripts/test_community_build.py
+python -X utf8 -B scripts/community_build.py android-debug --dry-run
+python -X utf8 -B scripts/community_build.py android-release --dry-run
+python -X utf8 -B scripts/community_build.py windows-release --dry-run
+python -X utf8 -B scripts/community_build.py windows-installer --dry-run
+```
 
-## 后续开放
+Android 社区发布包只接受独立的 `DSHPARTNER_COMMUNITY_SIGNING_PROPERTIES` 与 `DSH_COMMUNITY_CERT_SHA256`。不要把个人签名、`.env` 或 `--dart-define=LING_PERSONAL=true` 带入构建。
 
-源码、构建步骤和测试方式还在整理中。预告中的图形和排版仅用于展示产品设计。
+## 代码与许可
 
-[回到首页](README.md)
+- 提交前运行受影响的测试，保持公开入口 `lib/main.dart` 与 `lib/main_windows.dart` 可用。
+- 许可与资源声明见 [LICENSE](LICENSE)、[SECURITY.md](SECURITY.md)、[ASSETS.md](ASSETS.md)。
+- 依赖来源与第三方声明见 [docs/DSH_GO_LICENSE](docs/DSH_GO_LICENSE) 和 [docs/DSH_GO_THIRD_PARTY_NOTICES.md](docs/DSH_GO_THIRD_PARTY_NOTICES.md)。
+
+先执行 `flutter pub get --enforce-lockfile`，再用 `flutter test --no-pub --concurrency=1 test/core/diagnostics/diagnostic_store_test.dart` 验证本地报告，无需登录。完整运行公开仓内的功能测试可以用 `flutter test --no-pub --concurrency=1`。回归样例使用合成内容，欢迎附上能重现问题的最小测试。
+
+## 提交前的离线检查
+
+在仓库根目录使用 Python 3.12 和 pytest 运行以下两条命令。两项检查都无需模型账号或配对设备。请在 PR 里注明运行结果和没有验证的场景。
+
+```sh
+python -X utf8 -B -m pytest scripts/test_diagnostic_reader.py scripts/test_community_build.py -q
+python -X utf8 -B scripts/check_doc_links.py README.md CONTRIBUTING.md SECURITY.md docs/guides/社区反馈与贡献.md
+```
+
+仓库提供 [GitHub Actions 配置示例](docs/community-checks.yml.example)。默认使用本地检查。

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12+ 的备份规则（dataExtractionRules）。
+
+  与 manifest 的 allowBackup="false" 是两层保险：allowBackup 关掉的是
+  「整机备份」，dataExtractionRules 关掉的是「换机迁移（D2D）」。
+  两者都不做，等于 rootfs 内 735MB 与 .credentials.yaml 会被复制到新设备。
+
+  为什么不写 <include>：这里没有一项需要备份。业务数据本来就设计成
+  「用 bundle 导出迁移」（第 10 章可携包），不是靠系统备份。
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+    </device-transfer>
+</data-extraction-rules>

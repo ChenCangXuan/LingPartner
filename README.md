@@ -1,31 +1,52 @@
-![LingPartner 灵伙伴，一位记得日常、跟进工作的个人 AI 伙伴](docs/images/lingpartner.svg)
+![灵伙伴 LingPartner](docs/images/lingpartner.svg)
 
-**LingPartner（灵伙伴）** 是一个以手机为入口、能调动电脑做事的个人 AI 伙伴。
+# 灵伙伴 · LingPartner
 
-电脑上的几个 AI 助手可以并行工作，你的注意力却只有一份。每次切换窗口，你都要重新想起当初要做什么、上次说到哪儿、现在又在等谁。我们想把这些来回交给一个熟悉你的伙伴。
+手机上记下一句话，电脑上接着做。灵伙伴把对话、清单、提醒和交办进度放在一起，支持 Android 和 Windows。
 
-> **项目预告**　目前在做 Android 和 Windows 双端重构。本仓库先展示产品设计，尚未发布应用源码或安装包。
+**[查看连接指南](docs/guides/远程连接-手机连电脑.md)　·　[提交问题](https://github.com/ChenCangXuan/LingPartner/issues/new?template=bug_report.yml)　·　[参与开发](CONTRIBUTING.md)**
 
-## 一个周五的下午
+## 从一场换书会说起
 
-“帮我整理好周报，先别发。下午三点想去江边拍照，出门前提醒我带相机。”
+周六要办一场换书会。走到公园西门，你想起还得看看推童车能不能通过。在手机上记下待办，回到电脑再看场地、志愿者和雨天方案的进度。等手机收到更新后的安排，可以对照两个版本，再把修改意见发回电脑确认。
 
-![设计示意。伙伴发现三点已有会议，约好四点出门，提前十分钟提醒。掌控中可见周报草稿、会议和出门提醒的处理情况。](docs/images/a-day.svg)
+- **手机随身用**。记录待办、查看安排、接收电脑上的成果。配置手机直连后，电脑离线时也可以使用已配置的模型。
+- **电脑跟进工作**。配对自己的设备，查看交办进度、需要决定的事项和交付材料。使用外部执行工具时需要自行安装并授权。
+- **反馈由你决定**。运行日志保存在自己的设备上。可以把一段技术记录发到配对电脑。需要请社区帮忙时，先预览单独生成的公开报告，再自行决定是否附在 Issue 里。
 
-如果你只关心什么时候出门，看一眼伙伴的回复就够了。想检查周报时，打开「掌控」就能找到草稿和那句“先别发”，不必翻遍聊天记录。
+这里发布社区版源码。模型、语音和远程连接服务由使用者自行配置。首次体验建议先在 Windows 上构建桌面端，再构建 Android 端并完成配对。
 
-## 我们在做什么
+## 自行构建
 
-- **一个持续的对话。** 说说工作，也说说最近的计划。伙伴会记住你愿意让它记住的事，在合适的时候提醒你。
-- **随时查看进展。** 打开「掌控」，就能看到哪件事在推进、哪件等你拍板、做好的东西在哪里。长期事务可以交给固定的负责人，你随时能看它依据什么做了判断。
-- **同一个伙伴，两种入口。** 手机上随手记，回到受信任的电脑继续。复杂工作交给电脑上的执行工具，先对接 DeepSeek Harness 和 Codex。
+本机使用 Flutter 3.47.7、Dart 3.13.5、JDK 17 和 Python 3.12。Android 需要 Android SDK 和 JAVA_HOME，Windows 需要 Visual Studio C++ 桌面工具链，制作安装程序需要设置 INNO_SETUP_ISCC 指向 Inno Setup 6。先运行 `flutter pub get --enforce-lockfile`。构建脚本只使用系统 `flutter` 命令，不读取 `.env`，不引入个人定义，也不上传产物。若源码树存在 `lib/main_owner.dart`，实际构建会被拒绝。
 
-Android 端已有对话、清单、提醒和远程工作基础。上图展示的是重构目标，独立 Windows 客户端、双端同步和跨工具协作仍在推进。模型与远程服务需要自行配置。
+```sh
+python -X utf8 -B scripts/community_build.py android-debug --dry-run
+python -X utf8 -B scripts/community_build.py android-release --dry-run
+python -X utf8 -B scripts/community_build.py windows-release --dry-run
+python -X utf8 -B scripts/community_build.py windows-installer --dry-run
+```
 
-## 一起打磨
+Android 首次实际构建自动获取并校验 [sherpa-onnx 官方 AAR](android/app/libs/SHERPA_ONNX_PROVENANCE.md)。已有官方文件可附加 `--speech-aar "D:/downloads/sherpa-onnx-1.12.14.aar"` 离线构建。三项依赖通过校验后可重复使用，且已从 Git 跟踪范围排除。首次用 IDE 前先运行一次 Android 构建脚本。
 
-**如果一件事交给伙伴，你希望它自己做到哪一步，又在哪一步一定要问你？**
+去掉 `--dry-run` 才会实际构建。官方源码的反馈入口指向本仓。分叉项目可以附加 `--issue-repository owner/repo`，将公开反馈仓库写入 `--dart-define=LING_ISSUE_REPOSITORY=owner/repo`。
 
-欢迎[写下一个使用场景](https://github.com/ChenCangXuan/LingPartner/issues/new?template=idea.yml)。用虚构的人物和数据就好。
+Android 独立签名发布需要两个独立参数，均不能使用个人版签名与证书指纹：
 
-[参与方式](CONTRIBUTING.md) · [安全反馈](SECURITY.md) · [查看项目动态](https://github.com/ChenCangXuan/LingPartner/commits/main/)
+- `DSHPARTNER_COMMUNITY_SIGNING_PROPERTIES`：仓外独立签名配置绝对路径。
+- `DSH_COMMUNITY_CERT_SHA256`：该签名证书的 64 位小写十六进制 SHA-256。
+
+Windows 社区版先执行 `windows-release`，再执行 `windows-installer` 生成 Inno 安装包。默认只构建，不上传。
+
+## 连接与反馈
+
+手机连接配对电脑与自建外出服务的配置见 [远程连接-手机连电脑](docs/guides/远程连接-手机连电脑.md)。提交问题与参与协作见 [社区反馈与贡献](docs/guides/社区反馈与贡献.md)。
+
+反馈入口：手机「设置 → 日志与更新 → 运行日志」，电脑「设置 → 设备与配合 → 运行日志」。请附带复现步骤，可选附诊断报告，不要包含正文、密钥或签名文件。
+
+## 源码与许可
+
+- 代码许可与素材来源见 [LICENSE](LICENSE)、[ASSETS.md](ASSETS.md)，安全反馈见 [SECURITY.md](SECURITY.md)。
+- 可使用原图标构建、调试和提交 PR。产品名称、字标、应用图标与自制伙伴标识另有[品牌使用说明](assets/licenses/Brand.txt)。独立发布改版请更换名称与标识。
+- 协议与传输依赖的来源及第三方声明见 [docs/DSH_GO_LICENSE](docs/DSH_GO_LICENSE) 和 [docs/DSH_GO_THIRD_PARTY_NOTICES.md](docs/DSH_GO_THIRD_PARTY_NOTICES.md)。
+- 贡献方式见 [CONTRIBUTING.md](CONTRIBUTING.md)。

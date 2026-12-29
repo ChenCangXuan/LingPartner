@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="safe_stop_engine_first">Stop the engine before restoring configuration</string>
+    <string name="safe_no_good_config">No working configuration saved</string>
+    <string name="safe_normal_recovered">Normal mode restored</string>
+    <string name="safe_probation_failed">Normal mode failed; returned to Safe mode</string>
+    <string name="safe_auto_started">DSH opened in Safe mode</string>
+    <string name="safe_patch_hazard">A global patch may be preventing DSH from starting</string>
+    <string name="safe_env_hazard">%1$s are set in the environment</string>
+    <string name="safe_config_missing">Main configuration not found</string>
+    <string name="safe_config_busy">Another program is changing configuration</string>
+    <string name="service_stopped_channel">Engine stopped</string>
+    <string name="service_stopped_title">Local DSH stopped</string>
+    <string name="service_updating">Updating runtime</string>
+    <string name="service_preparing">Preparing runtime</string>
+    <string name="install_alert_channel">Runtime</string>
+    <string name="install_ready_title">Runtime ready</string>
+    <string name="install_ready_text">Tap to continue</string>
+    <string name="install_failed_title">Runtime install failed</string>
+    <string name="install_failed_text">Tap to see what happened</string>
+    <string name="service_channel">Local DSH engine</string>
+    <string name="service_channel_description">Status of the local DSH runtime</string>
+    <string name="service_starting_safe">Starting local DSH in Safe mode</string>
+    <string name="service_starting">Starting local DSH</string>
+    <string name="service_running_safe">Local DSH in Safe mode</string>
+    <string name="service_running">Local DSH is running</string>
+    <string name="service_stopping">Stopping</string>
+    <string name="service_title">Local DSH</string>
+    <string name="service_stop_phone">Stop actions</string>
+    <string name="service_stop">Stop</string>
+    <string name="service_package_checksum_failed">Runtime verification failed</string>
+    <string name="service_storage_insufficient">Not enough storage: about %1$s MB needed, %2$s MB available</string>
+    <string name="remote_background_channel">远程连接保活</string>
+    <string name="remote_background_notification">电脑端远程连接在后台保持活跃</string>
+
+    <!-- 观察用无障碍服务（契约 08 §8.1.1：开启前有逐项说明）。
+         文案要求是「说清采什么、存多久、存哪、怎么删」——不是「请授权」三个字。
+         四件事逐项列出，用户才知道自己在同意什么。 -->
+    <!-- 屏幕操作载体（契约 06 §6.3.7）。文案要求同观察服务：说清做什么、什么时候做、
+         什么时候不做、能不能不给——「请授权」三个字不构成知情。 -->
+    <string name="phone_a11y_description">开启后，伙伴可以在你派活时替你点屏幕、滑动、按返回键，用于完成「打开某个页面、点某个按钮」这类你明确交代过的步骤。
+
+什么时候动屏幕：只有在你派出的任务里、并且调用方先读过当前屏幕之后。每次操作都限定在最近一次读到的那一屏，界面变了会先重新读，不会盲点。
+
+什么时候不动：登录、验证码、支付、发送、删除这五类操作一律不自动执行，会先停下来问你怎么做。
+
+不看也不传：不读你的输入内容，不记录按键，屏幕内容只在本次任务里使用，不联网上传。
+
+可以不授权：不授权只影响「让我替你点屏幕」这一项能力，读短信、看通知、读相册文件、邮箱与计算全部照常可用。</string>
+    <string name="accessibility_service_description">开启后，伙伴可以了解你在这台设备上的活动节奏，用于在合适的时候提醒你回到计划。\n\n采集什么：屏幕画面（每 5 秒一张，默认）、界面上的文字（密码框与敏感控件一律跳过，不留任何痕迹）、前台是哪个应用。\n\n存在哪：只存在本应用的私有目录里，不写进引擎目录，不联网上传。\n\n存多久：默认 30 天，可在设置里改成 60/90/180 天或永久；容量超过上限时从最旧的开始删。\n\n怎么删：设置页有「清空观察数据」，一键删除全部帧与文字摘要。\n\n随时可关：关掉这个开关后不再采集任何新内容，已有的按上面的保留期继续滚动。\n\n可以不授权：不授权只影响「主动陪伴」这一项能力，伙伴对话、任务、笔记全部照常可用。</string>
+</resources>

@@ -1,0 +1,4 @@
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="#FCF6E9" />
+    <foreground android:drawable="@drawable/lp_mono_face" />
+</adaptive-icon>

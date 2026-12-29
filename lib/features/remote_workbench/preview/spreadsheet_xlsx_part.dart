@@ -1,0 +1,717 @@
+part of 'spreadsheet_parser.dart';
+
+/// 读取 `.xlsx` 全部可见工作表（保存值、共享字符串、内联富文本、数字与日期格式）。
+List<SheetGrid> parseXlsx(
+  Uint8List bytes, {
+  int maxCells = 250000,
+  int maxRows = 5000,
+}) {
+  final _SimpleZip zip = _SimpleZip(bytes);
+  String? part(String name) {
+    final Uint8List? data = zip.read(name);
+    return data == null ? null : utf8.decode(data, allowMalformed: true);
+  }
+
+  final Map<String, _Rel> rootRels = _relationships(part('_rels/.rels'), '');
+  final String workbookPath =
+      rootRels.values
+          .where((_Rel r) => r.type.endsWith('/officeDocument'))
+          .map((_Rel r) => r.target)
+          .firstOrNull ??
+      'xl/workbook.xml';
+  final String? workbookXml = part(workbookPath);
+  if (workbookXml == null) throw const SheetFormatException('no workbook');
+  final String base = workbookPath.contains('/')
+      ? workbookPath.substring(0, workbookPath.lastIndexOf('/') + 1)
+      : '';
+  final Map<String, _Rel> rels = _relationships(
+    part('${base}_rels/${workbookPath.substring(base.length)}.rels'),
+    base,
+  );
+
+  String? relPart(String typeSuffix) => rels.values
+      .where((_Rel r) => r.type.endsWith(typeSuffix))
+      .map((_Rel r) => r.target)
+      .firstOrNull;
+
+  final List<String> shared = _sharedStrings(
+    part(relPart('/sharedStrings') ?? '${base}sharedStrings.xml'),
+  );
+  final _Styles styles = _Styles.parse(
+    part(relPart('/styles') ?? '${base}styles.xml'),
+  );
+
+  bool date1904 = false;
+  final List<({String name, String target})> sheets =
+      <({String name, String target})>[];
+  for (final _XmlTag tag in _MiniXml(workbookXml).tags()) {
+    if (tag.name == 'workbookPr') {
+      final String? v = tag.attrs['date1904'];
+      date1904 = v == '1' || v == 'true';
+    } else if (tag.name == 'sheet' && !tag.closing) {
+      final String? state = tag.attrs['state'];
+      if (state == 'hidden' || state == 'veryHidden') continue;
+      final String? id = tag.attrs['id'];
+      final String? target = id == null ? null : rels[id]?.target;
+      if (target != null) {
+        sheets.add((name: tag.attrs['name'] ?? '', target: target));
+      }
+    }
+  }
+
+  final List<SheetGrid> grids = <SheetGrid>[];
+  int budget = maxCells;
+  for (final ({String name, String target}) sheet in sheets) {
+    final String? xml = part(sheet.target);
+    if (xml == null) continue;
+    final SheetGrid grid = _parseWorksheet(
+      sheet.name,
+      xml,
+      shared,
+      styles,
+      date1904,
+      maxRows,
+      budget,
+    );
+    budget -= grid.rows.length * grid.columns;
+    grids.add(grid);
+    if (budget <= 0) break;
+  }
+  if (grids.isEmpty) throw const SheetFormatException('no sheets');
+  return grids;
+}
+
+SheetGrid _parseWorksheet(
+  String name,
+  String xml,
+  List<String> shared,
+  _Styles styles,
+  bool date1904,
+  int maxRows,
+  int maxCells,
+) {
+  final Map<int, Map<int, String>> cells = <int, Map<int, String>>{};
+  bool truncated = false;
+  int count = 0;
+  int? row;
+  int nextRow = 0;
+  int nextCol = 0;
+  int? col;
+  String? type;
+  int? style;
+  String? value;
+  StringBuffer? inline;
+  StringBuffer? inlineText;
+  bool inValue = false;
+  bool inInline = false;
+  bool inPhonetic = false;
+
+  void flush() {
+    final int? r = row;
+    final int? c = col;
+    if (r == null || c == null) return;
+    final String text = _cellText(
+      type,
+      value,
+      inline?.toString(),
+      style,
+      shared,
+      styles,
+      date1904,
+    );
+    if (text.isNotEmpty) {
+      (cells[r] ??= <int, String>{})[c] = text;
+      count++;
+    }
+  }
+
+  final _MiniXml parser = _MiniXml(xml);
+  loop:
+  for (final _XmlToken token in parser.tokens()) {
+    switch (token) {
+      case _XmlTag(name: 'row', closing: false, :final Map<String, String> attrs):
+        final int? r = int.tryParse(attrs['r'] ?? '');
+        row = r == null ? nextRow : r - 1;
+        nextRow = row + 1;
+        nextCol = 0;
+        if (row >= maxRows) {
+          truncated = true;
+          break loop;
+        }
+      case _XmlTag(
+        name: 'c',
+        closing: false,
+        :final Map<String, String> attrs,
+        :final bool selfClosing,
+      ):
+        col = _columnIndex(attrs['r']) ?? nextCol;
+        nextCol = col + 1;
+        final String? ref = attrs['r'];
+        if (ref != null) {
+          final int? rr = _rowIndex(ref);
+          if (rr != null) row = rr;
+        }
+        type = attrs['t'];
+        style = int.tryParse(attrs['s'] ?? '');
+        value = null;
+        inline = null;
+        if (selfClosing) {
+          flush();
+          col = null;
+        }
+      case _XmlTag(name: 'c', closing: true):
+        flush();
+        col = null;
+        if (count >= maxCells) {
+          truncated = true;
+          break loop;
+        }
+      case _XmlTag(name: 'v', closing: false, :final bool selfClosing):
+        inValue = !selfClosing;
+        value = '';
+      case _XmlTag(name: 'v', closing: true):
+        inValue = false;
+      case _XmlTag(name: 'is', closing: false):
+        inInline = true;
+        inline = StringBuffer();
+      case _XmlTag(name: 'is', closing: true):
+        inInline = false;
+      case _XmlTag(name: 't', closing: false, :final bool selfClosing)
+          when inInline:
+        inlineText = selfClosing || inPhonetic ? null : StringBuffer();
+      case _XmlTag(name: 't', closing: true) when inInline:
+        if (inlineText != null) {
+          inline?.write(_decodeXString(inlineText.toString()));
+          inlineText = null;
+        }
+      case _XmlTag(name: 'rPh', closing: false, :final bool selfClosing):
+        inPhonetic = !selfClosing;
+      case _XmlTag(name: 'rPh', closing: true):
+        inPhonetic = false;
+      case _XmlText(:final String text):
+        if (inValue) {
+          value = (value ?? '') + text;
+        } else if (inInline && !inPhonetic) {
+          inlineText?.write(text);
+        }
+      default:
+        break;
+    }
+  }
+
+  if (cells.isEmpty) {
+    return SheetGrid(name: name, rows: const <List<String>>[], truncated: truncated);
+  }
+  final int lastRow = cells.keys.reduce((int a, int b) => a > b ? a : b);
+  int lastCol = 0;
+  int rowCount = 0;
+  for (int r = 0; r <= lastRow; r++) {
+    int widest = lastCol;
+    for (final int c in cells[r]?.keys ?? const <int>[]) {
+      if (c > widest) widest = c;
+    }
+    if ((r + 1) * (widest + 1) > maxCells) {
+      truncated = true;
+      break;
+    }
+    lastCol = widest;
+    rowCount = r + 1;
+  }
+  final List<List<String>> rows = <List<String>>[
+    for (int r = 0; r < rowCount; r++)
+      <String>[for (int c = 0; c <= lastCol; c++) cells[r]?[c] ?? ''],
+  ];
+  return SheetGrid(name: name, rows: rows, truncated: truncated);
+}
+
+String _cellText(
+  String? type,
+  String? value,
+  String? inline,
+  int? style,
+  List<String> shared,
+  _Styles styles,
+  bool date1904,
+) {
+  switch (type) {
+    case 's':
+      final int? i = int.tryParse(value ?? '');
+      return i != null && i >= 0 && i < shared.length ? shared[i] : '';
+    case 'inlineStr':
+      return inline ?? _decodeXString(value ?? '');
+    case 'b':
+      return value == '1'
+          ? 'TRUE'
+          : value == '0'
+          ? 'FALSE'
+          : (value ?? '');
+    case 'str':
+      return _decodeXString(value ?? '');
+    case 'e':
+      return value ?? '';
+  }
+  final String? raw = value;
+  if (raw == null || raw.isEmpty) return inline ?? '';
+  final double? number = double.tryParse(raw);
+  if (number == null) return raw;
+  return formatSheetNumber(number, styles.formatOf(style), date1904: date1904);
+}
+
+String _decodeXString(String value) => value.replaceAllMapped(
+  RegExp(r'_x([0-9a-fA-F]{4})_'),
+  (Match m) => String.fromCharCode(int.parse(m.group(1)!, radix: 16)),
+);
+
+String formatSheetNumber(double value, String? format, {bool date1904 = false}) {
+  final String code = format ?? 'General';
+  final _NumberKind kind = _formatKind(code);
+  switch (kind) {
+    case _NumberKind.date || _NumberKind.dateTime || _NumberKind.time:
+      final DateTime epoch = date1904
+          ? DateTime.utc(1904)
+          : DateTime.utc(1899, 12, 30);
+      final int ms = (value * Duration.millisecondsPerDay).round();
+      final DateTime at = epoch.add(Duration(milliseconds: ms));
+      String two(int v) => v.toString().padLeft(2, '0');
+      final String date = '${at.year}-${two(at.month)}-${two(at.day)}';
+      final bool hasSec = RegExp(
+        's',
+        caseSensitive: false,
+      ).hasMatch(_stripLiterals(code));
+      final String time = hasSec
+          ? '${two(at.hour)}:${two(at.minute)}:${two(at.second)}'
+          : '${two(at.hour)}:${two(at.minute)}';
+      return switch (kind) {
+        _NumberKind.date => date,
+        _NumberKind.time => time,
+        _ => '$date $time',
+      };
+    case _NumberKind.percent:
+      return '${_fixed(value * 100, _decimals(code), grouped: false)}%';
+    case _NumberKind.fixed:
+      return _fixed(value, _decimals(code), grouped: code.contains(','));
+    case _NumberKind.general:
+      return _general(value);
+  }
+}
+
+enum _NumberKind { general, fixed, percent, date, time, dateTime }
+
+String _stripLiterals(String code) => code
+    .replaceAll(RegExp(r'"[^"]*"'), '')
+    .replaceAll(RegExp(r'\[[^\]]*\]'), '')
+    .replaceAll(RegExp(r'\\.'), '');
+
+_NumberKind _formatKind(String code) {
+  if (code == 'General' || code == '@' || code.isEmpty) {
+    return _NumberKind.general;
+  }
+  final String bare = _stripLiterals(code.split(';').first);
+  final bool hasDate =
+      RegExp('[dy]', caseSensitive: false).hasMatch(bare) ||
+      RegExp('m{3,}').hasMatch(bare);
+  final bool hasTime = RegExp('[hs]', caseSensitive: false).hasMatch(bare);
+  if (hasDate && hasTime) return _NumberKind.dateTime;
+  if (hasDate) return _NumberKind.date;
+  if (hasTime) return _NumberKind.time;
+  if (bare.contains('%')) return _NumberKind.percent;
+  if (bare.contains('0') || bare.contains('#')) return _NumberKind.fixed;
+  return _NumberKind.general;
+}
+
+int _decimals(String code) {
+  final String bare = _stripLiterals(code.split(';').first);
+  final int dot = bare.indexOf('.');
+  if (dot < 0) return 0;
+  int n = 0;
+  for (int i = dot + 1;
+      i < bare.length && (bare[i] == '0' || bare[i] == '#');
+      i++) {
+    n++;
+  }
+  return n;
+}
+
+String _fixed(double value, int decimals, {required bool grouped}) {
+  final String text = value.toStringAsFixed(decimals);
+  if (!grouped) return text;
+  final bool negative = text.startsWith('-');
+  final String body = negative ? text.substring(1) : text;
+  final int dot = body.indexOf('.');
+  final String whole = dot < 0 ? body : body.substring(0, dot);
+  final String rest = dot < 0 ? '' : body.substring(dot);
+  final StringBuffer out = StringBuffer();
+  for (int i = 0; i < whole.length; i++) {
+    if (i > 0 && (whole.length - i) % 3 == 0) out.write(',');
+    out.write(whole[i]);
+  }
+  return '${negative ? '-' : ''}$out$rest';
+}
+
+String _general(double value) {
+  if (value == value.roundToDouble() && value.abs() < 1e15) {
+    return value.toInt().toString();
+  }
+  String text = value.toStringAsPrecision(10);
+  if (text.contains('e')) return text;
+  if (text.contains('.')) text = text.replaceFirst(RegExp(r'\.?0+$'), '');
+  return text;
+}
+
+int? _columnIndex(String? ref) {
+  if (ref == null) return null;
+  int col = 0;
+  bool any = false;
+  for (final int unit in ref.toUpperCase().codeUnits) {
+    if (unit < 0x41 || unit > 0x5A) break;
+    col = col * 26 + (unit - 0x40);
+    any = true;
+  }
+  return any ? col - 1 : null;
+}
+
+int? _rowIndex(String ref) {
+  final String? digits = RegExp(r'\d+').firstMatch(ref)?.group(0);
+  final int? n = digits == null ? null : int.tryParse(digits);
+  return n == null ? null : n - 1;
+}
+
+List<String> _sharedStrings(String? xml) {
+  if (xml == null) return const <String>[];
+  final List<String> out = <String>[];
+  StringBuffer? current;
+  StringBuffer? textRun;
+  bool phonetic = false;
+  for (final _XmlToken token in _MiniXml(xml).tokens()) {
+    switch (token) {
+      case _XmlTag(name: 'si', closing: false, :final bool selfClosing):
+        if (selfClosing) {
+          out.add('');
+        } else {
+          current = StringBuffer();
+        }
+      case _XmlTag(name: 'si', closing: true):
+        out.add(current?.toString() ?? '');
+        current = null;
+      case _XmlTag(name: 'rPh', closing: false, :final bool selfClosing):
+        phonetic = !selfClosing;
+      case _XmlTag(name: 'rPh', closing: true):
+        phonetic = false;
+      case _XmlTag(name: 't', closing: false, :final bool selfClosing):
+        textRun = selfClosing || phonetic ? null : StringBuffer();
+      case _XmlTag(name: 't', closing: true):
+        if (textRun != null) {
+          current?.write(_decodeXString(textRun.toString()));
+          textRun = null;
+        }
+      case _XmlText(:final String text):
+        textRun?.write(text);
+      default:
+        break;
+    }
+  }
+  return out;
+}
+
+class _Styles {
+  _Styles(this._formats);
+
+  final List<String?> _formats;
+
+  String? formatOf(int? style) =>
+      style == null || style < 0 || style >= _formats.length
+      ? null
+      : _formats[style];
+
+  static const Map<int, String> _builtIn = <int, String>{
+    0: 'General',
+    1: '0',
+    2: '0.00',
+    3: '#,##0',
+    4: '#,##0.00',
+    9: '0%',
+    10: '0.00%',
+    11: '0.00E+00',
+    14: 'yyyy-mm-dd',
+    15: 'd-mmm-yy',
+    16: 'd-mmm',
+    17: 'mmm-yy',
+    18: 'h:mm AM/PM',
+    19: 'h:mm:ss AM/PM',
+    20: 'h:mm',
+    21: 'h:mm:ss',
+    22: 'yyyy-mm-dd h:mm',
+    45: 'mm:ss',
+    49: '@',
+  };
+
+  static _Styles parse(String? xml) {
+    if (xml == null) return _Styles(const <String?>[]);
+    final Map<int, String> custom = <int, String>{};
+    final List<String?> formats = <String?>[];
+    bool inXfs = false;
+    for (final _XmlTag tag in _MiniXml(xml).tags()) {
+      switch (tag.name) {
+        case 'numFmt' when !tag.closing:
+          final int? id = int.tryParse(tag.attrs['numFmtId'] ?? '');
+          final String? code = tag.attrs['formatCode'];
+          if (id != null && code != null) custom[id] = code;
+        case 'cellXfs':
+          inXfs = !tag.closing && !tag.selfClosing;
+        case 'xf' when inXfs && !tag.closing:
+          final int id = int.tryParse(tag.attrs['numFmtId'] ?? '0') ?? 0;
+          formats.add(
+            custom[id] ??
+                _builtIn[id] ??
+                ((id >= 27 && id <= 36) || (id >= 50 && id <= 58)
+                    ? 'yyyy-mm-dd'
+                    : null),
+          );
+      }
+    }
+    return _Styles(formats);
+  }
+}
+
+class _Rel {
+  const _Rel(this.type, this.target);
+  final String type;
+  final String target;
+}
+
+Map<String, _Rel> _relationships(String? xml, String base) {
+  if (xml == null) return const <String, _Rel>{};
+  final Map<String, _Rel> out = <String, _Rel>{};
+  for (final _XmlTag tag in _MiniXml(xml).tags()) {
+    if (tag.name != 'Relationship' || tag.closing) continue;
+    final String? id = tag.attrs['Id'];
+    final String? target = tag.attrs['Target'];
+    if (id == null || target == null || tag.attrs['TargetMode'] == 'External') {
+      continue;
+    }
+    out[id] = _Rel(tag.attrs['Type'] ?? '', _resolveRel(base, target));
+  }
+  return out;
+}
+
+String _resolveRel(String base, String target) {
+  final String joined = target.startsWith('/')
+      ? target.substring(1)
+      : '$base$target';
+  final List<String> parts = <String>[];
+  for (final String segment in joined.split('/')) {
+    if (segment == '..') {
+      if (parts.isNotEmpty) parts.removeLast();
+    } else if (segment.isNotEmpty && segment != '.') {
+      parts.add(segment);
+    }
+  }
+  return parts.join('/');
+}
+
+sealed class _XmlToken {
+  const _XmlToken();
+}
+
+class _XmlTag extends _XmlToken {
+  const _XmlTag(
+    this.name,
+    this.attrs, {
+    this.closing = false,
+    this.selfClosing = false,
+  });
+
+  final String name;
+  final Map<String, String> attrs;
+  final bool closing;
+  final bool selfClosing;
+}
+
+class _XmlText extends _XmlToken {
+  const _XmlText(this.text);
+  final String text;
+}
+
+class _MiniXml {
+  _MiniXml(this.source);
+
+  final String source;
+
+  Iterable<_XmlTag> tags() => tokens().whereType<_XmlTag>();
+
+  Iterable<_XmlToken> tokens() sync* {
+    final String s = source;
+    int i = 0;
+    final int n = s.length;
+    while (i < n) {
+      final int lt = s.indexOf('<', i);
+      if (lt < 0) {
+        if (i < n) yield _XmlText(_entities(s.substring(i)));
+        return;
+      }
+      if (lt > i) yield _XmlText(_entities(s.substring(i, lt)));
+      if (s.startsWith('<!--', lt)) {
+        final int end = s.indexOf('-->', lt + 4);
+        i = end < 0 ? n : end + 3;
+        continue;
+      }
+      if (s.startsWith('<![CDATA[', lt)) {
+        final int end = s.indexOf(']]>', lt + 9);
+        yield _XmlText(s.substring(lt + 9, end < 0 ? n : end));
+        i = end < 0 ? n : end + 3;
+        continue;
+      }
+      if (s.startsWith('<?', lt) || s.startsWith('<!', lt)) {
+        final int end = s.indexOf('>', lt);
+        i = end < 0 ? n : end + 1;
+        continue;
+      }
+      final int end = _tagEnd(s, lt);
+      if (end < 0) return;
+      yield _parseTag(s.substring(lt + 1, end));
+      i = end + 1;
+    }
+  }
+
+  static int _tagEnd(String s, int start) {
+    String? quote;
+    for (int i = start + 1; i < s.length; i++) {
+      final String c = s[i];
+      if (quote != null) {
+        if (c == quote) quote = null;
+      } else if (c == '"' || c == "'") {
+        quote = c;
+      } else if (c == '>') {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  static final RegExp _attrRe = RegExp(
+    r'''([^\s=/]+)\s*=\s*("([^"]*)"|'([^']*)')''',
+  );
+
+  static _XmlTag _parseTag(String inner) {
+    String body = inner.trim();
+    final bool closing = body.startsWith('/');
+    if (closing) body = body.substring(1).trim();
+    final bool selfClosing = body.endsWith('/');
+    if (selfClosing) body = body.substring(0, body.length - 1).trim();
+    final int space = body.indexOf(RegExp(r'\s'));
+    String name = space < 0 ? body : body.substring(0, space);
+    final int colon = name.indexOf(':');
+    if (colon >= 0) name = name.substring(colon + 1);
+    final Map<String, String> attrs = <String, String>{};
+    if (space >= 0) {
+      for (final RegExpMatch m in _attrRe.allMatches(body.substring(space))) {
+        String key = m.group(1)!;
+        final int keyColon = key.indexOf(':');
+        if (keyColon >= 0 && !key.startsWith('xmlns')) {
+          key = key.substring(keyColon + 1);
+        }
+        attrs[key] = _entities(m.group(3) ?? m.group(4) ?? '');
+      }
+    }
+    return _XmlTag(name, attrs, closing: closing, selfClosing: selfClosing);
+  }
+
+  static final RegExp _entityRe = RegExp(
+    r'&(#x[0-9a-fA-F]+|#\d+|lt|gt|amp|quot|apos);',
+  );
+
+  static String _entities(String text) {
+    if (!text.contains('&')) return text;
+    return text.replaceAllMapped(_entityRe, (Match m) {
+      final String e = m.group(1)!;
+      return switch (e) {
+        'lt' => '<',
+        'gt' => '>',
+        'amp' => '&',
+        'quot' => '"',
+        'apos' => "'",
+        _ when e.startsWith('#x') => String.fromCharCode(
+          int.parse(e.substring(2), radix: 16),
+        ),
+        _ => String.fromCharCode(int.parse(e.substring(1))),
+      };
+    });
+  }
+}
+
+class _SimpleZip {
+  _SimpleZip(this.bytes) {
+    final ByteData data = ByteData.sublistView(bytes);
+    int eocd = -1;
+    final int floor = bytes.length - 22 - 0xFFFF;
+    for (int i = bytes.length - 22; i >= 0 && i >= floor; i--) {
+      if (data.getUint32(i, Endian.little) == 0x06054b50) {
+        eocd = i;
+        break;
+      }
+    }
+    if (eocd < 0) throw const SheetFormatException('not a zip archive');
+    final int count = data.getUint16(eocd + 10, Endian.little);
+    int at = data.getUint32(eocd + 16, Endian.little);
+    for (int k = 0; k < count; k++) {
+      if (at + 46 > bytes.length ||
+          data.getUint32(at, Endian.little) != 0x02014b50) {
+        throw const SheetFormatException('broken zip directory');
+      }
+      final int flags = data.getUint16(at + 8, Endian.little);
+      if ((flags & 0x0001) != 0) {
+        throw const SheetFormatException('encrypted workbook');
+      }
+      final int method = data.getUint16(at + 10, Endian.little);
+      final int compressed = data.getUint32(at + 20, Endian.little);
+      final int size = data.getUint32(at + 24, Endian.little);
+      final int nameLength = data.getUint16(at + 28, Endian.little);
+      final int extraLength = data.getUint16(at + 30, Endian.little);
+      final int commentLength = data.getUint16(at + 32, Endian.little);
+      final int local = data.getUint32(at + 42, Endian.little);
+      final String name = utf8.decode(
+        bytes.sublist(at + 46, at + 46 + nameLength),
+        allowMalformed: true,
+      );
+      _entries[name.toLowerCase()] = (
+        method: method,
+        compressed: compressed,
+        size: size,
+        local: local,
+      );
+      at += 46 + nameLength + extraLength + commentLength;
+    }
+  }
+
+  final Uint8List bytes;
+  final Map<String, ({int method, int compressed, int size, int local})>
+  _entries = <String, ({int method, int compressed, int size, int local})>{};
+
+  Uint8List? read(String name) {
+    final ({int method, int compressed, int size, int local})? entry =
+        _entries[(name.startsWith('/') ? name.substring(1) : name)
+            .toLowerCase()];
+    if (entry == null) return null;
+    final ByteData data = ByteData.sublistView(bytes);
+    final int at = entry.local;
+    if (at + 30 > bytes.length ||
+        data.getUint32(at, Endian.little) != 0x04034b50) {
+      throw const SheetFormatException('broken zip entry');
+    }
+    final int start =
+        at +
+        30 +
+        data.getUint16(at + 26, Endian.little) +
+        data.getUint16(at + 28, Endian.little);
+    final int end = start + entry.compressed;
+    if (end > bytes.length) {
+      throw const SheetFormatException('truncated zip entry');
+    }
+    final Uint8List raw = Uint8List.sublistView(bytes, start, end);
+    return switch (entry.method) {
+      0 => raw,
+      8 => Uint8List.fromList(ZLibDecoder(raw: true).convert(raw)),
+      _ => throw const SheetFormatException('unsupported zip compression'),
+    };
+  }
+}

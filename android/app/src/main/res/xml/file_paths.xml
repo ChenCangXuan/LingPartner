@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FileProvider 共享面：只开放 App 私有目录。
+     安装包由 Dart 写进 getTemporaryDirectory()（= context.cacheDir，见 path_provider_android
+     getTemporaryPath → getApplicationCachePath），落在 cache-path 覆盖范围内。
+     不放 external-path、不放 root-path：公共目录里没有需要跨应用共享的文件，
+     多配一条路径就多一处被系统安装器读到无关文件的面。 -->
+<paths>
+    <files-path name="internal" path="." />
+    <cache-path name="cache" path="." />
+    <external-files-path name="external_files" path="." />
+    <external-cache-path name="external_cache" path="." />
+</paths>
