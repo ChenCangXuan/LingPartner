@@ -1,0 +1,36 @@
+name: 社区贡献检查
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: community-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  offline:
+    name: Community checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: 检出拟合入的版本
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: 安装测试工具
+        run: python -I -m pip install --disable-pip-version-check pytest==8.4.2
+      - name: 验证诊断报告、社区构建脚本和初审规则
+        run: >-
+          python -X utf8 -B -m pytest -q scripts/test_diagnostic_reader.py
+          scripts/test_community_build.py scripts/test_community_review.py
+      - name: 核对社区文档链接
+        run: >-
+          python -X utf8 -B scripts/check_doc_links.py README.md CONTRIBUTING.md
+          SECURITY.md docs/guides/社区反馈与贡献.md .github/pull_request_template.md
