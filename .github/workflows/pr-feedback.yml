@@ -1,0 +1,32 @@
+name: 贡献初审提醒
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+concurrency:
+  group: community-feedback-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  feedback:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      # 仅运行主仓已审的脚本。禁止检出投稿分支或使用投稿提供的产物、依赖和命令。
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+          sparse-checkout: scripts/community_review.py
+          sparse-checkout-cone-mode: false
+      - name: 根据文件统计和投稿说明更新同一条评论
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python3 -I -B scripts/community_review.py
