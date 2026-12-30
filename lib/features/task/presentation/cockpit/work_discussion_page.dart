@@ -215,7 +215,7 @@ class _WorkDiscussionPageState extends State<WorkDiscussionPage> {
         children: <Widget>[
           AppTopBar(
             title: _allowed && _snapshot?.available == true
-                ? '${widget.workTitle} · 群聊'
+                ? widget.workTitle
                 : '群聊',
             centerTitleWhenPossible: true,
             leading: AppTopBarButton.back(context),

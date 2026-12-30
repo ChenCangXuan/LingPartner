@@ -10,7 +10,7 @@ abstract final class AppVersion {
   /// 完整语义化版本号与构建号，格式 `MAJOR.MINOR.PATCH+BUILD`。
   static const String version = String.fromEnvironment(
     'DSH_APP_VERSION',
-    defaultValue: '2.33.2+142',
+    defaultValue: '2.33.3+143',
   );
 
   /// 构建模式单一真源：日志头与上传元信息都从这里取。

@@ -23,8 +23,10 @@ final class DesktopAccountForm extends StatefulWidget {
     required this.account,
     required this.onSignedIn,
     this.builder,
+    this.serverHint='只在电脑填写自建服务地址。配对时手机自动取得外出连接设置。',
   });
   final DesktopAccountLogin account;
+  final String serverHint;
 
   static Widget pairingDialog(
     Widget body,
@@ -290,7 +292,7 @@ class _DesktopAccountFormState extends State<DesktopAccountForm> {
           ),
           const SizedBox(height: AppSpacing.lg),
           if (_editingServer) ...[
-            Text('只在电脑填写自建服务地址。配对时手机自动取得外出连接设置。', style: secondary),
+            Text(widget.serverHint,style:secondary),
             const SizedBox(height: AppSpacing.md),
             DesktopPreferenceField(
               label: '账号服务地址',

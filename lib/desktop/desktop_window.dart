@@ -31,6 +31,7 @@ import 'desktop_app_icon_dialog.dart';
 import 'desktop_frontend.dart';
 import 'discussion/desktop_discussion.dart';
 import 'desktop_appearance.dart';
+import '../features/remote_workbench/session_directory_actions.dart';
 import 'desktop_partner_link_sheet.dart';
 import 'desktop_leads_window.dart';
 import '../ui/partner/partner_collection.dart' show CollectionOpenResult;
@@ -47,6 +48,8 @@ import 'desktop_note_portable.dart';
 import 'desktop_note_sidebar.dart';
 import 'desktop_shell.dart';
 import 'companion/desktop_local_resume.dart';
+import 'companion/desktop_office_dsh_settings.dart';
+import '../features/remote_workbench/office_tool_manager.dart';
 import 'desktop_window_setup.dart';
 import 'desktop_window_top_bar.dart';
 import 'desktop_panes.dart';
@@ -77,6 +80,7 @@ import 'windows_remote_session_bootstrap.dart';
 part 'companion/desktop_setup.dart';
 part 'desktop_window_notes.dart';
 part 'desktop_window_parts.dart';
+part 'desktop_window_navigation.dart';
 part 'desktop_window_association.dart';
 part 'desktop_data_location.dart';
 part 'desktop_window_companion.dart';
@@ -201,6 +205,7 @@ class _PartnerWindowState extends State<_PartnerWindow> {
   final _settingsPage = GlobalKey<DesktopSettingsState>();
   int _seenPersonalRevision = 0;
   final _discussionStore = DesktopDiscussionStateStore();
+  final _conversationNavigator = GlobalKey<NavigatorState>();
   final _partnerPage = GlobalKey<DesktopPartnerPageState>();
   final _collapsed = <DesktopPaneKind>{};
   bool _directoryOverlay = false;
@@ -232,7 +237,14 @@ class _PartnerWindowState extends State<_PartnerWindow> {
   DateTime? _noteDate;
   late final AppLifecycleListener _lifecycle;
   late final DesktopExecutionRuntime _executionRuntime;
-  late final _localSessions = DesktopLocalSessions(_executionRuntime);
+  late final _localSessions = DesktopLocalSessions(
+    _executionRuntime,
+    request: (method, params) {
+      final request = widget.live?.office?.request;
+      if (request == null) throw LocalRpcError.unavailable;
+      return request(method, params);
+    },
+  );
 
   @override
   void initState() {
@@ -434,6 +446,7 @@ class _PartnerWindowState extends State<_PartnerWindow> {
 
   void _resetSetup() {
     _pendingAlert = null;
+    _conversationNavigator.currentState?.popUntil((route) => route.isFirst);
     widget.live?.disconnect();
     _visitedPersonal = false;
     _window?.disconnect();
@@ -543,6 +556,7 @@ class _PartnerWindowState extends State<_PartnerWindow> {
   }
 
   void _askAbout(String title, {String? workId}) {
+    _conversationNavigator.currentState?.popUntil((route) => route.isFirst);
     _navigate(DesktopSection.partner);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _partnerPage.currentState?.askAbout(title, workId: workId);
@@ -671,6 +685,10 @@ class _PartnerWindowState extends State<_PartnerWindow> {
   }
 
   void _handleEscape() {
+    if (_section == DesktopSection.partner) {
+      _conversationNavigator.currentState?.maybePop();
+      return;
+    }
     if (_fromPartnerResult) {
       _navigate(DesktopSection.partner);
       return;
@@ -735,63 +753,6 @@ class _PartnerWindowState extends State<_PartnerWindow> {
     return ViewAnchor(
       view: _quickSurface(),
       child: _withDataStatus(wide, _windowBody(context, wide, kind, expanded)),
-    );
-  }
-
-  Widget _windowBody(
-    BuildContext context,
-    bool wide,
-    DesktopPaneKind kind,
-    bool expanded,
-  ) {
-    final root = _section.nested ? _returnTo : _section;
-    final navigation = DesktopNavigation(
-      wide: wide,
-      section: root,
-      onSelect: _navigate,
-    );
-    return CallbackShortcuts(
-      bindings: {
-        ...DesktopKeyScope.bindings(context, {
-          DesktopAction.search: _searchDirectory,
-          DesktopAction.directory: _openDirectory,
-          for (final (index, section) in DesktopSection.roots.indexed)
-            DesktopAction.values[index + 1]: () => _navigate(section),
-          if (_ready && _section == DesktopSection.notes && !_library) ...{
-            if (!_reading) DesktopAction.save: _save,
-            DesktopAction.create: () => _select(null, create: true),
-          },
-        }),
-        if (_fromPartnerResult ||
-            _section.nested ||
-            _section == DesktopSection.notes)
-          const SingleActivator(LogicalKeyboardKey.escape): _handleEscape,
-      },
-      child: Focus(
-        focusNode: _shortcutsFocus,
-        autofocus: true,
-        child: Scaffold(
-          body: Flex(
-            direction: wide ? Axis.horizontal : Axis.vertical,
-            children: [
-              if (wide) navigation else const DesktopBrand(),
-              Expanded(
-                key: const ValueKey('desktop.shell.pages'),
-                child: DesktopPaneHost(
-                  active: kind,
-                  expanded: expanded,
-                  wide: wide,
-                  showDirectory: _showDirectory,
-                  heading: _contextHeading(),
-                  notice: _notice(),
-                  child: _pages(),
-                ),
-              ),
-              if (!wide) navigation,
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

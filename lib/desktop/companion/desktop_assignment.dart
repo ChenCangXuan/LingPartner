@@ -204,6 +204,7 @@ final class DesktopAssignment {
             'mandate': lead.mandate,
             'exclusions': lead.exclusions,
             'mandateRev': lead.mandateRev,
+            'defaultEngine': ?lead.defaultEngine,
           },
     ];
   }

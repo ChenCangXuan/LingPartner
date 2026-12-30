@@ -1,4 +1,6 @@
+import '../../features/task/presentation/cockpit/work_discussion_groups.dart';
 import '../../widgets/common/app_choice_field.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../core/extensions/context_extension.dart';
@@ -539,6 +541,24 @@ class _DesktopDiscussionState extends State<DesktopDiscussion> {
                     onPressed: widget.onBack,
                   ),
                   actions: [
+                    if (_connected && _group)
+                      AppButton(
+                        variant: AppButtonVariant.text,
+                        label: '群聊协作',
+                        onPressed: () async {
+                          final groups = WorkGroups(
+                            widget.connection.request,
+                            allowed: () => mounted && widget.connection.ready,
+                          );
+                          final group = await groups.create(
+                            context,
+                            workId: widget.workId,
+                          );
+                          if (context.mounted && group != null) {
+                            await groups.open(context, group);
+                          }
+                        },
+                      ),
                     AppButton(
                       variant: AppButtonVariant.text,
                       label: '问伙伴',

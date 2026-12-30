@@ -118,10 +118,11 @@ abstract final class AppIcons {
   static const IconData video = SolarIconsOutline.videoFrame;
   /// 笔记
   static const IconData noteDoc = SolarIconsOutline.notesMinimalistic;
-  /// 新增 / 添加
-  static const IconData add = SolarIconsOutline.addCircle;
-  /// 圆形新增
-  static const IconData addCircle = SolarIconsOutline.addCircle;
+  /// 自绘无圈加号。24 dp 方框内的笔画长 14 dp、宽 1.6 dp，圆头。
+  static const IconData add = IconData(0xe900, fontFamily: 'PartnerSymbols');
+
+  /// 旧入口沿用相同的新增标记。
+  static const IconData addCircle = add;
   /// 减少 / 折叠
   static const IconData minus = SolarIconsOutline.minusCircle;
   /// 关闭 / 清除

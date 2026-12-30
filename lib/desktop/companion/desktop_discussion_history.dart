@@ -94,7 +94,8 @@ class _DiscussionHistory {
       leadId: direct ? speaker.id : null,
       groupRef: group,
       clientMessageId:
-          'discussion-${mine ? "user" : "reply"}-${turn.operation}',
+          'discussion-${mine ? "user" : "reply"}-${turn.operation}'
+          '${!mine && turn.replyIds != null ? "-${turn.replyIds!.indexOf(speaker.id)}" : ""}',
       origin: mine ? 'user' : speaker.id,
       workRef: q.workId,
       bodyRef: 'session:${_session(q)}@$seq',
@@ -109,6 +110,11 @@ class _DiscussionHistory {
     return encodeSessionEntryWithMetadata(
       SessionEntry(seq: seq, role: role, kind: role, text: answer ?? q.text),
       metadata: {
+        if (turn.topicId != null) ...{
+          'topicId': turn.topicId,
+          'replyIds': turn.replyIds,
+          'purpose': turn.purpose,
+        },
         'createdAt': DateTime.now().toUtc().toIso8601String(),
         'workId': q.workId,
         'mode': q.mode.name,
@@ -126,6 +132,48 @@ class _DiscussionHistory {
     );
   }
 
+  Future<void> handover(
+    String work,
+    String old,
+    String next,
+    String operation,
+    String text,
+  ) async {
+    for (final peer in [old, next]) {
+      final session = _address(work, _Mode.private, [peer]);
+      final seq = await _tail(work) + 1;
+      final key = 'transfer-${_digest([operation, peer])}';
+      final record = await _dialogue.postMessage(
+        leadId: peer,
+        clientMessageId: key,
+        origin: 'user',
+        workRef: work,
+        bodyRef: 'session:$session@$seq',
+      );
+      if (record.conflict || record.duplicate) throw LocalRpcError.conflict;
+      await _history.putAll(session, {
+        seq: encodeSessionEntryWithMetadata(
+          SessionEntry(
+            seq: seq,
+            role: SessionEntryKind.user,
+            kind: SessionEntryKind.user,
+            text: text,
+          ),
+          metadata: {
+            'createdAt': DateTime.now().toUtc().toIso8601String(),
+            'workId': work,
+            'mode': 'private',
+            'peerId': peer,
+            'speakerId': peer,
+            'recipientIds': [peer],
+            'operationId': key,
+            'author': '移交记录',
+          },
+        ),
+      });
+    }
+  }
+
   Future<int> accept(_Turn turn, Lead speaker) async {
     final q = turn.question;
     final seq = await _tail(q.workId) + 1;
@@ -139,11 +187,15 @@ class _DiscussionHistory {
     int seq,
     Lead speaker,
     String? answer,
-    String? error,
-  ) async {
+    String? error, {
+    bool last = true,
+  }) async {
     final user = await _original(turn, seq);
     final meta = metadataOfPayload(user)!;
-    if (meta['pending'] != true || meta['speakerId'] != speaker.id) {
+    if (meta['pending'] != true ||
+        (turn.replyIds == null
+            ? meta['speakerId'] != speaker.id
+            : !turn.replyIds!.contains(speaker.id))) {
       throw LocalRpcError.conflict;
     }
     final next = await _tail(turn.question.workId) + 1;
@@ -151,7 +203,12 @@ class _DiscussionHistory {
     await _history.putAll(_session(turn.question), {
       seq: {
         ...user,
-        'metadata': {...meta, 'pending': false, 'error': ?error},
+        'metadata': {
+          ...meta,
+          'pending': !last,
+          if (turn.handedOff) 'handedOff': true,
+          'error': error ?? meta['error'],
+        },
       },
       if (answer != null) next: _entry(turn, next, speaker, answer: answer),
     });
@@ -203,6 +260,13 @@ class _DiscussionHistory {
       'mode': mode.name,
       'peerId': peer,
       'author': meta['author'],
+      'topicId': meta['topicId'],
+      'purpose': meta['purpose'],
+      if (meta['handedOff'] == true) 'handedOff': true,
+      'replyIds': meta['replyIds'],
+      'createdAt': meta['createdAt'],
+      'speakerId': meta['speakerId'],
+      'recipientIds': recipients,
       'text': entry.text,
       'mine': entry.role == 'user',
       'operationId': meta['operationId'],
@@ -220,8 +284,10 @@ class _DiscussionHistory {
     String work,
     int version,
     RpcValues p,
-    Set<String> active,
-  ) async {
+    Set<String> active, {
+    String? topicId,
+    bool publicOnly = false,
+  }) async {
     final limit = p['limit'] ?? 50;
     final cursor = p['cursor'] ?? 0;
     if (!const {'workId', 'limit', 'cursor'}.containsAll(p.keys) ||
@@ -262,7 +328,15 @@ class _DiscussionHistory {
         );
         for (final row in rows) {
           final item = _project(work, session, row, active);
-          if (item != null) batch.add(item);
+          if (item == null || publicOnly && item['mode'] != 'group') continue;
+          if (topicId != null &&
+              (item['mode'] == 'private' ||
+                  // 无话题标识的定向消息只能在原事项的定向对话读取。
+                  (item['mode'] == 'directed' && item['topicId'] != topicId) ||
+                  (item['topicId'] != null && item['topicId'] != topicId))) {
+            continue;
+          }
+          batch.add(item);
         }
       }
       batch.sort((a, b) => (b['seq'] as int).compareTo(a['seq'] as int));

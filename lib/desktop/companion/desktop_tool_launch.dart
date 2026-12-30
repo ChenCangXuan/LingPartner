@@ -27,6 +27,8 @@ import '../workspaces/workspace_root_registry.dart';
 import 'desktop_dsh_host.dart';
 import 'desktop_tool_practices.dart';
 import 'desktop_tool_scope.dart';
+import 'desktop_tool_guard.dart';
+import '../local_rpc_types.dart' show DesktopWorkCall;
 import 'desktop_tool_practice_offer.dart';
 
 export 'desktop_tool_scope.dart' show localCodexSourceId;
@@ -55,6 +57,7 @@ Future<ToolApproval?> requestDesktopTool(
   BuildContext context,
   RpcValues detail, {
   required Future<void> Function() remoteReady,
+  DesktopWorkCall? request,
   RpcValues? previous,
   DesktopToolPracticeOffer? practices,
 }) async {
@@ -94,7 +97,7 @@ Future<ToolApproval?> requestDesktopTool(
         !context.mounted) {
       return null;
     }
-    return _host(context, detail, previous, practices);
+    return _host(context, detail, previous, practices, request);
   }
   if (provider != 'codex' && provider != 'agy') {
     throw const WorkToolFailure('这个执行工具暂不可用。');
@@ -145,20 +148,26 @@ Future<ToolApproval?> requestDesktopTool(
     provider: provider,
     resume: resume,
     prompt: resume == null ? choice.text : null,
-    open: (current) async => provider == 'codex'
-        ? await CodexWorkPort.open(
-            root: root,
-            writable: choice.write,
-            accountId: sourceId,
-            isCurrent: current,
-            resume: resume,
-          )
-        : await AgyWorkPort.open(
-            root: root,
-            executable: program!,
-            isCurrent: current,
-            resume: resume,
-          ),
+    open: (current) => DesktopToolGuard.open(
+      request,
+      provider: provider,
+      root: root.rootId,
+      writable: provider == 'agy' || choice.write,
+      launch: () async => provider == 'codex'
+          ? await CodexWorkPort.open(
+              root: root,
+              writable: choice.write,
+              accountId: sourceId,
+              isCurrent: current,
+              resume: resume,
+            )
+          : await AgyWorkPort.open(
+              root: root,
+              executable: program!,
+              isCurrent: current,
+              resume: resume,
+            ),
+    ),
     release: () {},
   );
 }
@@ -168,6 +177,7 @@ Future<ToolApproval?> _host(
   RpcValues detail,
   RpcValues? previous,
   DesktopToolPracticeOffer? practices,
+  DesktopWorkCall? request,
 ) async {
   final port = AppRuntimeContainer.instance.remoteSessionPort;
   final client = port?.client;
@@ -222,7 +232,11 @@ Future<ToolApproval?> _host(
       ),
     );
     if (workspace == null || !context.mounted) return null;
-    final sourceId = desktopToolScope([service, workspace.workspaceId, workspace.path]);
+    final sourceId = desktopToolScope([
+      service,
+      workspace.workspaceId,
+      workspace.path,
+    ]);
     if (previous != null && previous['sourceId'] != sourceId) {
       throw const WorkToolFailure('请选择原会话所在的电脑和工作区。');
     }
@@ -250,27 +264,34 @@ Future<ToolApproval?> _host(
       provider: 'dsh',
       resume: resume,
       prompt: resume == null ? choice.text : null,
-      open: (active) async {
-        final sessions = writer = await DshExecutionSessions.bind(
-          client: client,
-          serviceId: service,
-          stillAuthorized: () => allowed && active() && current(),
-          authorization: const DshExecutionAuthorization.desktopControl(),
-        );
-        final same = (await sessions.workspaces())
-            .where(
-              (w) =>
-                  w.workspaceId == workspace.workspaceId &&
-                  w.path == workspace.path,
-            )
-            .single;
-        return DshWorkPort.open(
-          sessions: sessions,
-          workspace: same,
-          operationId: const Uuid().v4(),
-          resume: resume,
-        );
-      },
+      open: (active) => DesktopToolGuard.open(
+        request,
+        provider: 'dsh',
+        root: sourceId,
+        path: workspace.path,
+        writable: true,
+        launch: () async {
+          final sessions = writer = await DshExecutionSessions.bind(
+            client: client,
+            serviceId: service,
+            stillAuthorized: () => allowed && active() && current(),
+            authorization: const DshExecutionAuthorization.desktopControl(),
+          );
+          final same = (await sessions.workspaces())
+              .where(
+                (w) =>
+                    w.workspaceId == workspace.workspaceId &&
+                    w.path == workspace.path,
+              )
+              .single;
+          return DshWorkPort.open(
+            sessions: sessions,
+            workspace: same,
+            operationId: const Uuid().v4(),
+            resume: resume,
+          );
+        },
+      ),
       release: () {
         allowed = false;
         writer?.revoke();

@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+
 import '../../remote/partner_link/partner_results.dart';
 import '../../core/partner/persona_keys.dart';
 import '../../router/model_client.dart';
@@ -5,8 +8,13 @@ import '../background_entry.dart';
 import '../desktop_notes.dart';
 import 'desktop_samples.dart';
 import '../desktop_account.dart';
+import '../executors/work_tool_port.dart' show WorkToolFailure;
 import 'desktop_phone_enrollment.dart';
+import 'desktop_office_assistance.dart';
 import 'desktop_office_service.dart';
+import 'desktop_office_dsh_resolver.dart';
+import 'desktop_tool_policy.dart';
+import 'workspace_lead_service.dart';
 import 'desktop_flow_mailbox.dart';
 import '../desktop_work_rpc.dart';
 import '../local_rpc.dart';
@@ -67,7 +75,10 @@ final class DesktopCompanionHost {
     this._checks,
     this._discussion,
     this._office,
+    this._dsh,
   );
+
+  final DesktopOfficeDshResolver _dsh;
 
   final DesktopOfficeService _office;
 
@@ -157,6 +168,17 @@ final class DesktopCompanionHost {
     final resolve =
         client ?? DesktopModelAccess.forChannel(storage.channel).client;
     final tasks = await DesktopTaskRpc.open(storage);
+    final dsh = DesktopOfficeDshResolver(
+      storage,
+      device: device,
+      onVerified: (id, source) =>
+          host._office.sessions.policy.recordDshSource(id, source),
+      controlScope: (id) {
+        final policy = host._office.sessions.policy;
+        policy.require('dsh', id, writable: true);
+        return policy.range(DesktopProvider.dsh, id).name;
+      },
+    );
     try {
       final scope = (
         account: leads.scope.account,
@@ -285,7 +307,14 @@ final class DesktopCompanionHost {
         runs.results.invalidate(id);
         checks.invalidate(id);
       };
-      return host = DesktopCompanionHost._(
+      final assistance = DesktopOfficeAssistance(
+        sessions: () => host._office.sessions,
+        describe: assignment.describe,
+        peopleFor: assignment.peopleFor,
+        accountScope: () =>
+            jsonEncode([storage.channel.name, storage.userId, storage.vaultId]),
+      );
+      host = DesktopCompanionHost._(
         storage,
         notes,
         tasks,
@@ -310,6 +339,9 @@ final class DesktopCompanionHost {
         DesktopToolLinks(database: db, scope: scope, device: device),
         checks,
         DesktopDiscussionService(
+          controllers: assistance.choices,
+          handoffAssistance: assistance.handoff,
+          work: work,
           checkReply: checks.privateReply,
           storage: storage,
           leads: leads,
@@ -323,12 +355,21 @@ final class DesktopCompanionHost {
           storage,
           workspaces,
           () => work.pausedNewWork,
+          dsh: dsh.resolve,
+          remoteReserved: dsh.reserved,
+          remoteRemembered: dsh.hasStoredTarget,
           peopleFor: assignment.peopleFor,
+          appointments: WorkspaceLeadService(leads: leads, client: resolve),
+          chatFor: (persona) => partners[persona]?.chat,
           client: resolve,
           assets: assets,
         ),
+        dsh,
       );
+      unawaited(host._office.restoreLocalDsh());
+      return host;
     } catch (_) {
+      await dsh.close();
       await tasks.close();
       rethrow;
     }
@@ -350,42 +391,12 @@ final class DesktopCompanionHost {
     return {'items': items};
   }
 
-  Future<RpcValues> _phoneSummary(
-    LocalRpcIdentity caller,
-    RpcValues item,
-  ) async {
-    final id = item['workId'] as String;
-    final detail = await _runs.work.handle(caller, 'work.read', {'workId': id});
-    final link = await _assignment.describe(id);
-    if (link['version'] != item['version'] ||
-        detail['version'] != item['version']) {
-      throw LocalRpcError.conflict;
-    }
-    return {
-      ...item,
-      'shareTitle': _phoneTitle(detail),
-      'projectId': link['workspaceId'],
-      'projectName': link['workspaceName'],
-      'leadId': link['leadId'],
-      'leadName': link['leadName'],
-    };
-  }
-
   bool get busy =>
       _partners.values.any((p) => p.chat.busy) ||
       _runs.busy ||
       _checks.busy ||
       _office.busy ||
       _discussion.busy;
-
-  String _phoneTitle(RpcValues current) {
-    final raw = current['text'] as String? ?? '';
-    final first = raw.split('\n').first.trim();
-    if (!raw.contains('\n') || first.length > 48) {
-      return '电脑交办';
-    }
-    return workDisplayLabel(first, max: 48) ?? '电脑交办';
-  }
 
   bool handles(String method) => const {
     'office.request',
@@ -412,6 +423,7 @@ final class DesktopCompanionHost {
     'assignment.read',
     'assignment.choices',
     'assignment.change',
+    'discussion.groups',
     'discussion.read',
     'discussion.send',
     'checks.folders',
@@ -485,6 +497,25 @@ final class DesktopCompanionHost {
       });
     }
     if (method == 'office.request') {
+      // Local window only. The paired phone never reaches this branch.
+      if (params['action'] == 'localDsh') {
+        if (caller.channel != _storage.channel ||
+            caller.user != _storage.userId) {
+          throw LocalRpcError.denied;
+        }
+        return _office.localDsh(params);
+      }
+      if (params['action'] == 'dshMapping') {
+        if (const {'restore', 'confirm'}.contains(params['request']) &&
+            params['root'] is String) {
+          try {
+            await _office.prepareRemote(params['root'] as String);
+          } on WorkToolFailure catch (error) {
+            return {'error': error.message};
+          }
+        }
+        return _dsh.handle(params);
+      }
       if (const {
         'flowQueue',
         'flowCancel',
@@ -746,6 +777,7 @@ final class DesktopCompanionHost {
       await Future.wait(_partners.values.map((p) => p.chat.close()));
       await Future.wait(_partners.values.map((p) => p.memory.close()));
       await _office.close();
+      await _dsh.close();
       await _checks.close();
       await _discussion.close();
       _adoption.dispose();

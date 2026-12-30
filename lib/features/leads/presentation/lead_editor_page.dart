@@ -11,6 +11,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/semantic_colors.dart';
 import '../../../core/theme/smooth_corner.dart';
 import '../../../widgets/common/app_button.dart';
+import '../../../widgets/common/app_center_dialog.dart';
 import '../../../widgets/common/app_input.dart';
 import '../../../widgets/common/app_segmented_control.dart';
 import '../../../widgets/common/app_toast.dart';
@@ -24,15 +25,24 @@ import '../data/partner_lead_registry.dart';
 import '../domain/lead_models.dart';
 import '../domain/lead_palette.dart';
 import 'lead_avatar_picker.dart';
+import '../../../core/config/keystore_secret_store.dart';
+import '../../../core/config/router_settings.dart';
+import '../../../router/process_model_client.dart';
+import '../application/lead_profile_generator.dart';
+import '../domain/lead_profile.dart';
+import 'lead_profile_fields.dart';
 import 'lead_editor_support.dart';
 import 'lead_model_entry.dart';
 import 'lead_status_section.dart';
 
+part 'lead_editor_form.dart';
+
 class LeadEditorPage extends StatefulWidget {
   const LeadEditorPage({
     super.key,
-    required this.scope,
-    required this.registry,
+    required LeadScope this.scope,
+    required LeadRegistry this.registry,
+    this.generate,
     this.lead,
     this.existingLeads = const <Lead>[],
     this.nextInt,
@@ -42,7 +52,40 @@ class LeadEditorPage extends StatefulWidget {
     this.onModelClosed,
     this.desktop = false,
     this.folderLabel,
-  });
+  }) : workspace = null,
+       appoint = null,
+       onAppointed = null,
+       onCancel = null,
+       tools = const [],
+       names = const [];
+
+  const LeadEditorPage.workspace({
+    super.key,
+    required String this.workspace,
+    required LeadGenerate this.generate,
+    required Future<LeadDraft> Function(LeadDraft) this.appoint,
+    required this.tools,
+    required this.names,
+    this.onAppointed,
+    this.onCancel,
+  }) : scope = null,
+       registry = null,
+       lead = null,
+       existingLeads = const [],
+       nextInt = null,
+       watchIdentity = false,
+       scopeResolver = null,
+       modelTarget = null,
+       onModelClosed = null,
+       desktop = false,
+       folderLabel = null;
+
+  final ValueChanged<LeadDraft>? onAppointed;
+  final VoidCallback? onCancel;
+  final String? workspace;
+  final List<String> tools, names;
+  final LeadGenerate? generate;
+  final Future<LeadDraft> Function(LeadDraft)? appoint;
 
   final PartnerModelTarget? modelTarget;
   final VoidCallback? onModelClosed;
@@ -50,8 +93,8 @@ class LeadEditorPage extends StatefulWidget {
 
   /// Registered folders stay distinct from editable free-form labels.
   final String? Function(String ref)? folderLabel;
-  final LeadScope scope;
-  final LeadRegistry registry;
+  final LeadScope? scope;
+  final LeadRegistry? registry;
   final Lead? lead;
   final List<Lead> existingLeads;
   final int Function(int max)? nextInt;
@@ -63,6 +106,32 @@ class LeadEditorPage extends StatefulWidget {
 }
 
 class _LeadEditorPageState extends State<LeadEditorPage> {
+  final _profile = LeadProfileFields();
+  String? _notice;
+  String? _impact;
+  Future<void> _loadImpact(Lead lead) async {
+    final epoch = _identityEpoch;
+    String? message;
+    try {
+      final open = await widget.registry!.inspectHandover(
+        widget.scope!,
+        lead.id,
+      );
+      final work = open
+          .where((item) => item.kind == LeadHandoverKind.work)
+          .length;
+      if (open.isNotEmpty) {
+        message =
+            '在办 $work 件 · 待答 ${open.length - work} 条。修改分工会影响后续处理，原事项仍归这位负责人。';
+      }
+    } on Object {
+      message = '未能核对在办事项和待答问询，请在修改分工前确认。';
+    }
+    if (message != null && _stillSameIdentity(epoch)) {
+      setState(() => _impact = message);
+    }
+  }
+
   final TextEditingController _name = TextEditingController();
   final TextEditingController _mandate = TextEditingController();
   final TextEditingController _exclusions = TextEditingController();
@@ -109,15 +178,18 @@ class _LeadEditorPageState extends State<LeadEditorPage> {
     _resolver =
         widget.scopeResolver ??
         LeadScopeResolver(
-          personaOverride: widget.scope.persona,
+          personaOverride: widget.scope?.persona,
           portProvider: () => AppRuntimeContainer.instance.remoteSessionPort,
         );
     _appointActionId = const Uuid().v4();
     _current = widget.lead;
     final Lead? lead = widget.lead;
     if (lead != null) {
+      if (!lead.isRetired) unawaited(_loadImpact(lead));
       _name.text = lead.name;
-      _mandate.text = lead.mandate;
+      final profile = LeadProfile.read(lead.mandate);
+      _mandate.text = profile.mandate;
+      _profile.load(profile);
       _exclusions.text = lead.exclusions;
       _workspaces.text = lead.workspaceRefs
           .where((ref) => widget.folderLabel?.call(ref) == null)
@@ -135,7 +207,7 @@ class _LeadEditorPageState extends State<LeadEditorPage> {
     }
     if (widget.watchIdentity) {
       _identityWatch = LeadIdentityWatch(
-        watchRemote: !widget.scope.isLocal,
+        watchRemote: !widget.scope!.isLocal,
         onChanged: _onIdentityChanged,
       )..start();
     }
@@ -144,6 +216,7 @@ class _LeadEditorPageState extends State<LeadEditorPage> {
   @override
   void dispose() {
     _identityWatch?.dispose();
+    _profile.dispose();
     _name.dispose();
     _mandate.dispose();
     _exclusions.dispose();
@@ -165,7 +238,7 @@ class _LeadEditorPageState extends State<LeadEditorPage> {
       _invalidateForIdentity();
       return;
     }
-    if (widget.scope.isLocal) return;
+    if (widget.scope!.isLocal) return;
     unawaited(_scopeStillValid());
   }
 
@@ -176,7 +249,7 @@ class _LeadEditorPageState extends State<LeadEditorPage> {
   Future<bool> _scopeStillValid() async {
     if (_identityInvalidated || !mounted) return false;
     if (!widget.watchIdentity) return true;
-    if (widget.scope.isLocal) return true;
+    if (widget.scope!.isLocal) return true;
     final int epoch = _identityEpoch;
     LeadScope? current;
     try {
@@ -272,6 +345,8 @@ class _LeadEditorPageState extends State<LeadEditorPage> {
   void _invalidateForIdentity() {
     if (!mounted) return;
     _identityEpoch++;
+    _profile.description.clear();
+    _profile.load(const LeadProfile(''));
     _name.clear();
     _mandate.clear();
     _exclusions.clear();
@@ -293,12 +368,76 @@ class _LeadEditorPageState extends State<LeadEditorPage> {
     });
   }
 
+  Future<void> _generate() async {
+    final epoch = _identityEpoch;
+    final result = await AppCenterDialog.showBuilder<LeadDraft>(
+      context,
+      useRootNavigator: true,
+      builder: (_) => LeadDraftDialog(
+        initial: _profile.description.text,
+        workspace: widget.workspace,
+        onInput: (s) {
+          if (_stillSameIdentity(epoch)) _profile.description.text = s;
+        },
+        generate: (description) async {
+          Future<void> guard() async {
+            if (!_stillSameIdentity(epoch) || !await _scopeStillValid()) {
+              throw StateError('identity');
+            }
+          }
+
+          await guard();
+          if (widget.generate case final generate?) {
+            return generate(description);
+          }
+          return generateLeadProfile(
+            description: description,
+            guard: guard,
+            client: await ProcessModelClient.ensure(
+              RouterSettings(secrets: KeystoreSecretStore()),
+            ),
+          );
+        },
+      ),
+    );
+    if (result == null || !_stillSameIdentity(epoch)) return;
+    setState(() {
+      _name.text = result['name'] as String;
+      _mandate.text = result['mandate'] as String;
+      _exclusions.text = result['exclusions'] as String;
+      _profile.load(
+        LeadProfile(
+          _mandate.text,
+          method: result['method'] as String,
+          preference: result['preference'] as String,
+          context: result['context'] as String,
+          report: result['report'] as String,
+          reportEnabled: _profile.enabled,
+        ),
+      );
+      if (widget.tools.contains(result['tool'])) {
+        _defaultEngine = result['tool'] as String;
+      }
+      _reviseActionId = null;
+      _nameError = _mandateError = _error = null;
+      _notice = result['unavailable'] == true
+          ? '建议的工具当前不可用，已保留原选择。'
+          : '草稿已填入，可继续修改。';
+    });
+  }
+
   Future<void> _save() async {
     if (_busy || _identityInvalidated) return;
     final int epoch = _identityEpoch;
     if (!await _scopeStillValid() || !_stillSameIdentity(epoch)) return;
     final String name = _name.text.trim();
-    final String mandate = _mandate.text.trim();
+    final String mandate = _profile.read(_mandate.text.trim()).encode();
+    if (name.length > 80 ||
+        mandate.length > 1200 ||
+        _exclusions.text.trim().length > 1200) {
+      setState(() => _error = '姓名最多 80 字，职责与偏好合计最多 1200 字，边界最多 1200 字。');
+      return;
+    }
     final String exclusions = _exclusions.text.trim();
     final labels = parseLeadList(_workspaces.text);
     if (labels.any((ref) => widget.folderLabel?.call(ref) != null)) {
@@ -312,10 +451,10 @@ class _LeadEditorPageState extends State<LeadEditorPage> {
     ];
     final List<String> skills = parseLeadList(_skills.text);
     final String? engine = normalizeLeadEngine(_defaultEngine);
-    if (name.isEmpty || mandate.isEmpty) {
+    if (name.isEmpty || _mandate.text.trim().isEmpty) {
       setState(() {
         _nameError = name.isEmpty ? '请填写姓名' : null;
-        _mandateError = mandate.isEmpty ? '请填写职责' : null;
+        _mandateError = _mandate.text.trim().isEmpty ? '请填写职责' : null;
         _error = null;
       });
       return;
@@ -327,9 +466,32 @@ class _LeadEditorPageState extends State<LeadEditorPage> {
       _error = null;
     });
     try {
+      if (widget.appoint case final appoint?) {
+        final saved = await appoint({
+          'actionId': _appointActionId,
+          'name': name,
+          'mandate': mandate,
+          'exclusions': exclusions,
+          'avatarKey': _avatarKey,
+          'picked': _avatarSource == LeadAvatarSource.picked,
+          'tool': engine,
+        });
+        if (!mounted || !_stillSameIdentity(epoch)) return;
+        if (saved['error'] case final String message) {
+          setState(() => _error = message);
+          return;
+        }
+        if (saved['id'] is! String) throw const FormatException();
+        if (widget.onAppointed case final complete?) {
+          complete(saved);
+        } else {
+          Navigator.of(context).pop(saved);
+        }
+        return;
+      }
       if (_isNew) {
-        final LeadCommandResult result = await widget.registry.appointLead(
-          widget.scope,
+        final LeadCommandResult result = await widget.registry!.appointLead(
+          widget.scope!,
           actionId: _appointActionId,
           name: name,
           mandate: mandate,
@@ -359,15 +521,15 @@ class _LeadEditorPageState extends State<LeadEditorPage> {
       if (leadProfileChanged(
         current,
         name: _name.text,
-        mandate: _mandate.text,
+        mandate: mandate,
         exclusions: _exclusions.text,
         workspaces: workspaces,
         skills: skills,
         defaultEngine: _defaultEngine,
       )) {
         _reviseActionId ??= const Uuid().v4();
-        final LeadCommandResult revised = await widget.registry.reviseLead(
-          widget.scope,
+        final LeadCommandResult revised = await widget.registry!.reviseLead(
+          widget.scope!,
           leadId: current.id,
           actionId: _reviseActionId!,
           expectedMandateRev: current.mandateRev,
@@ -394,14 +556,15 @@ class _LeadEditorPageState extends State<LeadEditorPage> {
           (current.avatarKey != _avatarKey ||
               current.avatarSource != _avatarSource)) {
         _avatarActionId ??= const Uuid().v4();
-        final LeadCommandResult recolored = await widget.registry.setLeadAvatar(
-          widget.scope,
-          leadId: current.id,
-          actionId: _avatarActionId!,
-          expectedAvatarRev: current.avatarRev,
-          paletteKey: _avatarKey,
-          source: _avatarSource,
-        );
+        final LeadCommandResult recolored = await widget.registry!
+            .setLeadAvatar(
+              widget.scope!,
+              leadId: current.id,
+              actionId: _avatarActionId!,
+              expectedAvatarRev: current.avatarRev,
+              paletteKey: _avatarKey,
+              source: _avatarSource,
+            );
         if (!_stillSameIdentity(epoch)) return;
         if (!recolored.isSuccess) {
           final Lead latest = recolored.lead ?? current;
@@ -449,8 +612,8 @@ class _LeadEditorPageState extends State<LeadEditorPage> {
         _error = null;
       });
       try {
-        handover = await widget.registry.inspectHandover(
-          widget.scope,
+        handover = await widget.registry!.inspectHandover(
+          widget.scope!,
           current.id,
         );
       } on Object {
@@ -475,8 +638,8 @@ class _LeadEditorPageState extends State<LeadEditorPage> {
       _error = null;
     });
     try {
-      final LeadCommandResult result = await widget.registry.setLeadStatus(
-        widget.scope,
+      final LeadCommandResult result = await widget.registry!.setLeadStatus(
+        widget.scope!,
         leadId: current.id,
         actionId: const Uuid().v4(),
         expectedMandateRev: current.mandateRev,
@@ -521,223 +684,86 @@ class _LeadEditorPageState extends State<LeadEditorPage> {
     return showDirectRetireConfirmation(context);
   }
 
+  void _refreshProfile() {
+    _onProfileChanged();
+    setState(() {});
+  }
+
+  void _selectEngine(String value) {
+    if (!_canEdit || _identityInvalidated) return;
+    _reviseActionId = null;
+    setState(() => _defaultEngine = value.isEmpty ? null : value);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final tokens = context.tokenColors;
     final Lead? current = _current;
     final bool canEdit = _canEdit && !_identityInvalidated;
     final String title = _isNew ? '新建负责人' : '负责人资料';
-    final bool knownPalette = LeadPaletteCatalog.contains(_avatarKey);
-    final LeadPalette palette = LeadPaletteCatalog.byKey(
-      LeadPaletteCatalog.displayKey(_avatarKey),
-    );
-    final String paletteLabel = knownPalette
-        ? '头像配色：${palette.name}'
-        : '头像配色：${palette.name}（沿用原设置）';
     return PrimaryPageScaffold(
       title: title,
       contentPadding: PageInset.pageMargin,
-      topBar: AppTopBar(title: title, leading: AppTopBarButton.back(context)),
-      bottomNavigationBar: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.pageMargin,
-          AppSpacing.sm,
-          AppSpacing.pageMargin,
-          AppSpacing.md,
-        ),
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: AppButton(
-                variant: AppButtonVariant.secondary,
-                width: AppButtonWidth.fill,
-                label: current?.isRetired == true || _identityInvalidated
-                    ? '返回'
-                    : '取消',
-                onPressed: _busy
-                    ? null
-                    : () =>
-                          Navigator.of(context)
-                              .pop(_identityInvalidated ? false : _changed),
-              ),
-            ),
-            if (!_identityInvalidated &&
-                current?.isRetired != true) ...<Widget>[
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: AppButton(
-                  key: const ValueKey<String>('leads.editor.save'),
-                  width: AppButtonWidth.fill,
-                  label: _isNew ? '创建负责人' : '保存修改',
-                  loading: _busy,
-                  onPressed: canEdit ? _save : null,
-                ),
-              ),
-            ],
-          ],
-        ),
+      topBar: AppTopBar(
+        title: title,
+        leading: AppTopBarButton.back(context, onPressed: widget.onCancel),
       ),
-      body: _identityInvalidated
-          ? const LeadIdentityLostView()
-          : ListView(
-              key: const ValueKey<String>('leads.editor.list'),
-              padding: const EdgeInsets.only(
-                top: AppSpacing.md,
-                bottom: AppSpacing.xl,
-              ),
+      bottomNavigationBar: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.pageMargin,
+              AppSpacing.sm,
+              AppSpacing.pageMargin,
+              AppSpacing.md,
+            ),
+            child: Row(
               children: <Widget>[
-                LeadEditorAvatarHeader(
-                  avatarKey: _avatarKey,
-                  paletteExpanded: _paletteExpanded,
-                  colorLabel: paletteLabel,
-                  canEdit: canEdit,
-                  onToggle: _togglePalette,
-                ),
-                if (_paletteExpanded) ...<Widget>[
-                  const SizedBox(height: AppSpacing.md),
-                  LeadAvatarPicker(
-                    key: const ValueKey<String>('leads.editor.avatarPicker'),
-                    selectedKey: _avatarKey,
-                    busy: !canEdit,
-                    onPicked: _pickAvatar,
-                    onReroll: _rerollAvatar,
-                    onConfirm: _confirmPalette,
-                    onCancel: _cancelPalette,
+                Expanded(
+                  child: AppButton(
+                    variant: AppButtonVariant.secondary,
+                    width: AppButtonWidth.fill,
+                    label: current?.isRetired == true || _identityInvalidated
+                        ? '返回'
+                        : '取消',
+                    onPressed: _busy
+                        ? null
+                        : widget.onCancel ??
+                              () => Navigator.of(context).pop<Object?>(
+                                widget.workspace != null
+                                    ? null
+                                    : _identityInvalidated
+                                    ? false
+                                    : _changed,
+                              ),
                   ),
-                ],
-                if (_error != null) ...<Widget>[
-                  const SizedBox(height: AppSpacing.lg),
-                  Container(
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    decoration: smoothDecoration(
-                      color: tokens.statusErrorTint,
-                      borderRadius: BorderRadius.circular(
-                        context.shape.radiusSm,
-                      ),
+                ),
+                if (!_identityInvalidated &&
+                    current?.isRetired != true) ...<Widget>[
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: AppButton(
+                      key: const ValueKey<String>('leads.editor.save'),
+                      width: AppButtonWidth.fill,
+                      label: widget.workspace != null
+                          ? '确认任命'
+                          : _isNew
+                          ? '创建负责人'
+                          : '保存修改',
+                      loading: _busy,
+                      onPressed: canEdit ? _save : null,
                     ),
-                    child: Text(
-                      _error!,
-                      style: context.textTheme.bodySmall?.copyWith(
-                        color: SemanticColors.errorOf(context),
-                      ),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: AppSpacing.xl),
-                AppInput(
-                  key: const ValueKey<String>('leads.editor.name'),
-                  label: '姓名',
-                  hint: '例如：网络负责人',
-                  controller: _name,
-                  isRequired: true,
-                  enabled: canEdit,
-                  errorText: _nameError,
-                  onChanged: (_) => _onProfileChanged(),
-                ),
-                if (leadModelTarget(current, widget.modelTarget)
-                    case final target?) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  PartnerModelUsageRow(
-                    target: target,
-                    workspace: current!.workspaceRefs
-                        .map((ref) => widget.folderLabel?.call(ref) ?? ref)
-                        .join('、'),
-                    desktop: widget.desktop,
-                    onClosed: widget.onModelClosed,
-                    enabled: canEdit,
-                  ),
-                ],
-                const SizedBox(height: AppSpacing.lg),
-                AppInput(
-                  key: const ValueKey<String>('leads.editor.mandate'),
-                  label: '职责',
-                  hint: '写清长期负责什么，例如：维护办公室网络，每月核对工会回执',
-                  controller: _mandate,
-                  maxLines: 3,
-                  minLines: 2,
-                  isRequired: true,
-                  enabled: canEdit,
-                  errorText: _mandateError,
-                  onChanged: (_) => _onProfileChanged(),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                AppInput(
-                  key: const ValueKey<String>('leads.editor.exclusions'),
-                  label: '边界',
-                  hint: '例如：不替本人对外发送材料',
-                  controller: _exclusions,
-                  maxLines: 2,
-                  minLines: 1,
-                  enabled: canEdit,
-                  onChanged: (_) => _onProfileChanged(),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                for (final ref in current?.workspaceRefs ?? const <String>[])
-                  if (widget.folderLabel?.call(ref) case final label?)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                      child: Text('已关联目录 · $label'),
-                    ),
-                AppInput(
-                  key: const ValueKey<String>('leads.editor.workspaces'),
-                  label: widget.folderLabel == null ? '常用目录' : '其他工作区名称',
-                  hint: '多个目录用逗号分开，可留空',
-                  controller: _workspaces,
-                  enabled: canEdit,
-                  onChanged: (_) => _onProfileChanged(),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                AppInput(
-                  key: const ValueKey<String>('leads.editor.skills'),
-                  label: '能力标签',
-                  hint: '例如：网络诊断，预算核对；用逗号分开',
-                  controller: _skills,
-                  enabled: canEdit,
-                  onChanged: (_) => _onProfileChanged(),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                Text(
-                  '默认工具',
-                  style: context.textTheme.bodySmall?.copyWith(
-                    color: tokens.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                AbsorbPointer(
-                  absorbing: !canEdit,
-                  child: Opacity(
-                    opacity: canEdit ? 1 : 0.55,
-                    child: AppSegmentedControl.single(
-                      key: const ValueKey<String>('leads.editor.engine'),
-                      placement: SegmentedPlacement.formField,
-                      segments: const <SegmentItem<String>>[
-                        SegmentItem<String>(value: '', label: '未指定'),
-                        SegmentItem<String>(value: 'codex', label: 'Codex'),
-                        SegmentItem<String>(value: 'dsh', label: 'DSH'),
-                      ],
-                      selectedValue: _defaultEngine ?? '',
-                      onValueChanged: (String value) {
-                        if (!canEdit) return;
-                        _reviseActionId = null;
-                        setState(
-                          () => _defaultEngine = value.isEmpty ? null : value,
-                        );
-                      },
-                    ),
-                  ),
-                ),
-                if (current != null) ...<Widget>[
-                  const SizedBox(height: AppSpacing.lg),
-                  LeadStatusSection(
-                    current: current,
-                    busy: _busy,
-                    onPause: () => _changeStatus(LeadStatusAction.pause),
-                    onResume: () => _changeStatus(LeadStatusAction.resume),
-                    onRetire: () => _changeStatus(LeadStatusAction.retire),
                   ),
                 ],
               ],
             ),
+          ),
+        ),
+      ),
+      body: _identityInvalidated
+          ? const LeadIdentityLostView()
+          : _buildForm(context, current, canEdit),
     );
   }
 }

@@ -105,7 +105,8 @@ extension _Runner on DesktopChecks {
     var state = 'failed';
     var reply = '未能准备好这次检查，请核对电脑上的 Codex 和目录授权。';
     Future<DesktopWorkspaceGrantRecord> verify() async {
-      final root = await _root(rootId);
+      final root = sent ? (await _roots())[rootId] : await _root(rootId);
+      if (root == null) throw LocalRpcError.conflict;
       await access?.call();
       if (!await _unchanged(spec) ||
           !current() ||
@@ -148,6 +149,7 @@ extension _Runner on DesktopChecks {
       ].join('\n\n');
       if (!reuse) {
         await verify();
+        _requireTool(root.rootId);
         live.connection = await engine.open(root, spec, current);
       }
       final connection = live.connection;
@@ -174,6 +176,7 @@ extension _Runner on DesktopChecks {
       if (await contextForTurn() != context || !current()) {
         throw LocalRpcError.conflict;
       }
+      _requireTool(root.rootId);
       sent = true;
       await port.send(prompt, operationId: row['operation'] as String);
       if (port.running && port.requests.isEmpty) {

@@ -61,14 +61,14 @@ class _QuickSearchState extends State<_QuickSearch> {
     add('交办的事', '事项', AppIcons.layers, () => a.onWork(null));
     add(
       '负责人',
-      '伙伴',
+      '会话',
       AppIcons.users,
       () => a.onLeads(null),
       key: const ValueKey('desktop.leads.open'),
     );
     add(
       '工作区',
-      '伙伴',
+      '会话',
       AppIcons.folder,
       a.onWorkspaces,
       key: const ValueKey('desktop.workspaces.open'),
@@ -79,9 +79,39 @@ class _QuickSearchState extends State<_QuickSearch> {
         add(title, '交办的事', AppIcons.fileText, () => a.onWork(id));
       }
     }
+    final actions = a.actions;
+    final ids = <String>{};
+    void person(String id, String name, String detail) {
+      if (!ids.add(id)) return;
+      add(name, detail, AppIcons.users, () {
+        if (actions?.openLead case final open?) {
+          a.close?.call();
+          open(id, null);
+        } else {
+          a.onLeads(id);
+        }
+      });
+    }
+
+    if (actions?.openLead != null) {
+      for (final lead in actions!.leads) {
+        person(lead.id, lead.name, '负责人');
+      }
+    }
+    if (actions?.openGroup case final open?) {
+      final seen = <String>{};
+      for (final group in actions!.groups) {
+        if (seen.add(group.id)) {
+          add(group.name, '群聊', AppIcons.messages, () {
+            a.close?.call();
+            open(group.id);
+          });
+        }
+      }
+    }
     for (final lead in widget.people) {
       if (!lead.isRetired) {
-        add(lead.name, lead.mandate, AppIcons.users, () => a.onLeads(lead.id));
+        person(lead.id, lead.name, lead.mandate);
       }
     }
     return hits;

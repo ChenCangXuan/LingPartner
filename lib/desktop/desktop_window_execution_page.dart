@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_icons.dart';
+import '../features/remote_workbench/office_tool_manager.dart';
 import '../core/theme/app_spacing.dart';
 import '../widgets/common/app_input.dart';
 import 'desktop_detail_frame.dart';
@@ -28,6 +29,7 @@ final class DesktopExecutionPage extends StatefulWidget {
     required this.runtime,
     required this.onBack,
     this.ready,
+    this.officeRequest,
     this.codexThreadFactsOf,
     this.onAuthorizeCodexThread,
     this.localResume,
@@ -37,6 +39,8 @@ final class DesktopExecutionPage extends StatefulWidget {
   final DesktopExecutionRuntime runtime;
   final VoidCallback onBack;
   final Future<void>? ready;
+  final Future<Map<String, Object?>> Function(Map<String, Object?>)?
+  officeRequest;
 
   /// 只读查询一条 Codex 线程的核实事实。为空时保持现有受管会话行为。
   ///
@@ -202,6 +206,16 @@ final class _DesktopExecutionPageState extends State<DesktopExecutionPage> {
         title: '执行来源',
         caption: Text(total > 0 ? '本机工具会话　$total' : '查看这台电脑上的工具会话'),
         actions: [
+          if (widget.officeRequest case final request?)
+            AppButton(
+              label: '管理工具',
+              variant: AppButtonVariant.neutralText,
+              size: AppButtonSize.small,
+              onPressed: () async {
+                await showOfficeToolManager(context, request: request);
+                if (mounted && !_busy) await _refresh();
+              },
+            ),
           AppButton(
             label: _busy ? '正在核对…' : '重新核对',
             variant: AppButtonVariant.neutral,

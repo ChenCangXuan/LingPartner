@@ -24,6 +24,7 @@ final class _DesktopChatStore {
 
   // Only coordinates survive in memory. Text, timestamps, operation identity
   // and settlement belong to the normal partner entries, never a second log.
+  final _reports = <String, int>{};
   final _receipts = <String, int>{};
   bool _opened = false;
   int _tail = 0;
@@ -90,12 +91,21 @@ final class _DesktopChatStore {
     _version = 0;
     var originals = 0;
     _receipts.clear();
+    _reports.clear();
     var latestSend = 0;
     var latestFailure = 0;
     String? failure;
     bool interrupted = false;
     await for (final row in _newest()) {
       originals++;
+      final meta = metadataOfPayload(row.payload);
+      if (meta?['leadReport'] case final String report) {
+        if (_spoken(row)?.kind == SessionEntryKind.assistant) {
+          _reports[report] = row.seq;
+          final version = meta?['leadReportVersion'];
+          if (version is int && version > _version) _version = version;
+        }
+      }
       final turn = _turn(row);
       if (turn == null || _spoken(row)?.kind != SessionEntryKind.user) continue;
       final operation = turn['operationId'];
@@ -218,6 +228,58 @@ final class _DesktopChatStore {
     _version++;
     error = null;
     return (seq: seq, duplicate: false);
+  }
+
+  Future<String> reportText(
+    String persona,
+    String key,
+    String messageId,
+  ) async {
+    if (_session != PartnerSessionIds.mainConversationFor(persona)) {
+      throw LocalRpcError.denied;
+    }
+    final seq = _reports[key];
+    if (seq == null || _itemId(seq) != messageId) {
+      throw LocalRpcError.unavailable;
+    }
+    final rows = await _history.payloadsInRange(
+      _session,
+      startSeq: seq,
+      endSeq: seq,
+    );
+    if (rows.length != 1 ||
+        rows.single.seq != seq ||
+        metadataOfPayload(rows.single.payload)?['leadReport'] != key) {
+      throw LocalRpcError.unavailable;
+    }
+    final entry = _spoken(rows.single);
+    if (entry == null || entry.kind != SessionEntryKind.assistant) {
+      throw LocalRpcError.unavailable;
+    }
+    return entry.text;
+  }
+
+  Future<String> appendReport(String key, String text) async {
+    final prior = _reports[key];
+    if (prior != null) return _itemId(prior);
+    final seq = _tail + 1;
+    final entry = _entry(seq, SessionEntryKind.assistant, text);
+    await _db.transaction(() async {
+      if (await _lastKey() != _tail) throw LocalRpcError.conflict;
+      await _history.putAll(_session, {
+        seq: {
+          ...entry,
+          'metadata': {
+            ...?metadataOfPayload(entry),
+            'leadReport': key,
+            'leadReportVersion': _version + 1,
+          },
+        },
+      });
+    });
+    _reports[key] = _tail = seq;
+    _version++;
+    return _itemId(seq);
   }
 
   Future<int?> settle(

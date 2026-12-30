@@ -81,6 +81,8 @@ final class CodexWorkPort implements WorkToolPort, WorkToolOutputs {
     required String accountId,
     required bool Function() isCurrent,
     String? resume,
+    bool requireAccount = false,
+    String? expectedAccount,
     String? model,
     String? effort,
     ({String model, String provider})? expectedOrigin,
@@ -92,6 +94,8 @@ final class CodexWorkPort implements WorkToolPort, WorkToolOutputs {
     resume,
     model,
     effort,
+    requireAccount: requireAccount,
+    expectedAccount: expectedAccount,
     expectedOrigin: expectedOrigin,
   );
 
@@ -160,6 +164,8 @@ final class CodexWorkPort implements WorkToolPort, WorkToolOutputs {
     String? effort, {
     ({String model, String provider})? expectedOrigin,
     CodexAppServerProcess? fixture,
+    bool requireAccount = false,
+    String? expectedAccount,
   }) async {
     CodexExecutionService? service;
     try {
@@ -192,6 +198,13 @@ final class CodexWorkPort implements WorkToolPort, WorkToolOutputs {
         effort: effort,
         expectedOrigin: origin,
       );
+      if (requireAccount) {
+        final binding = await service.readAccountBinding();
+        if (binding == null ||
+            (expectedAccount != null && binding != expectedAccount)) {
+          throw const WorkToolFailure('无法核对原 Codex 账号，请在电脑上检查登录状态。');
+        }
+      }
       final id = resume == null
           ? await service.startThread()
           : await _resume(
@@ -241,13 +254,28 @@ final class CodexWorkPort implements WorkToolPort, WorkToolOutputs {
   static Future<CodexExecutionService> _launch(
     CodexWorkspaceAuthorization grant,
   ) async {
+    if (!grant.isCurrent() || grant.accountId.trim().isEmpty) {
+      throw const WorkToolFailure('本次授权已失效，请重新确认。');
+    }
+    final verified = await verifiedProgram(grant.root);
+    final home = Platform.environment['LINGPARTNER_CODEX_HOME'];
+    return CodexExecutionService.launch(
+      executable: verified,
+      workspace: grant.root.path,
+      authorization: grant,
+      environment: home == null || home.trim().isEmpty
+          ? null
+          : {'CODEX_HOME': home},
+    );
+  }
+
+  static Future<CodexTrustedExecutable> verifiedProgram(
+    DesktopWorkspaceGrantRecord? root,
+  ) async {
     const missing = WorkToolFailure('未找到可信的 Codex 程序，请检查本机安装。');
     if (!Platform.isWindows ||
         Platform.resolvedExecutable.toLowerCase().contains('flutter_tester')) {
       throw missing;
-    }
-    if (!grant.isCurrent() || grant.accountId.trim().isEmpty) {
-      throw const WorkToolFailure('本次授权已失效，请重新确认。');
     }
     final env = Platform.environment;
     // 只允许受管位置和已有安装目录，不把系统搜索路径交给定位器。
@@ -262,18 +290,10 @@ final class CodexWorkPort implements WorkToolPort, WorkToolOutputs {
     if (verified == null ||
         !p.equals(found.path, path) ||
         !RegExp(r'^[A-Za-z]:[\\/]').hasMatch(path) ||
-        p.isWithin(grant.root.path, path)) {
+        (root != null && p.isWithin(root.path, path))) {
       throw missing;
     }
-    final home = env['LINGPARTNER_CODEX_HOME'];
-    return CodexExecutionService.launch(
-      executable: verified,
-      workspace: grant.root.path,
-      authorization: grant,
-      environment: home == null || home.trim().isEmpty
-          ? null
-          : {'CODEX_HOME': home},
-    );
+    return verified;
   }
 
   static Future<String> _resume(

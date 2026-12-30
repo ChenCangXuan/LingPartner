@@ -527,8 +527,27 @@ class _PartnerChatShellFrameState extends State<PartnerChatShellFrame> {
                 ),
           currentDraft: () =>
               desktop?.field.text ?? widget.draftController.text,
-          onOpenSessions: _controller.requestSessionsPanel,
-          showHistory: desktop == null && !_controller.desktop.opening,
+          onReturnToPartner:
+              !_controller.desktop.personal &&
+                  (desktop != null || _controller.desktop.opening)
+              ? _controller.desktop.close
+              : null,
+          onOpenSessions: desktop == null
+              ? _controller.requestSessionsPanel
+              : desktop.canLoadOlder
+              ? () => unawaited(_loadEarlierDesktopMessages(desktop))
+              : () => unawaited(
+                  openPhoneHistory(
+                    context,
+                    _controller,
+                    openHistory: () =>
+                        unawaited(_historyPanelFlow.openConversationHistory()),
+                    openInbox: widget.onOpenHostAskInbox,
+                  ),
+                ),
+          showHistory:
+              !_controller.desktop.opening &&
+              (desktop == null || desktop.personal || desktop.canLoadOlder),
           onTapRemote: _openActiveSessionPanel,
           badgeStatus: _sessionController?.badgeStatus,
           onSeatTap: widget.onSeatTap,

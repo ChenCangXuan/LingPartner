@@ -1,6 +1,6 @@
 part of 'desktop_dsh_host.dart';
 
-const _signIn = '请在「配对手机」里使用与目标电脑上 DSH 相同的服务和账号登录，然后重试。';
+const _signIn = '请在「执行来源 → 管理工具 → 远程主机与工作区」登录与目标 DSH 相同的服务和账号。';
 const _startDsh = '请在目标电脑上打开 DSH，进入插件的「远程连接管理」，使用同一服务和账号登录。';
 const _identityChanged = '电脑身份与已确认的指纹不符，已阻止连接。请在目标电脑上核对设备指纹。';
 

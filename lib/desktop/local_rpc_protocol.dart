@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../core/partner/todo_batch.dart';
 import 'desktop_note_file.dart';
 import 'local_rpc_fields.dart';
+import 'local_rpc_office.dart';
 import 'local_rpc_types.dart';
 import 'local_rpc_work.dart';
 
@@ -64,6 +65,7 @@ void validateRpcRequest(String method, RpcValues params) {
   if (!params.keys.toSet().containsAll(rule.required)) {
     throw LocalRpcError.invalidParams;
   }
+  if (method == 'office.request' && validateOfficeManagement(params)) return;
   if (method == 'library.add') {
     return _validateCollectionWrite(params);
   }
@@ -74,6 +76,8 @@ void validateRpcRequest(String method, RpcValues params) {
       throw LocalRpcError.invalidParams;
     }
     final valid = switch (key) {
+      'request' when method == 'discussion.groups' =>
+        value is RpcValues && value.length <= 12 && value['action'] is String,
       'path' when method == 'office.request' =>
         value is String && value.isNotEmpty && value.length <= 4096,
       'request'

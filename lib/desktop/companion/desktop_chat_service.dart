@@ -109,6 +109,47 @@ final class DesktopChatService {
     return next;
   }
 
+  /// Internal only. A lost office receipt must not create a second reply.
+  Future<String?> leadReportMessage(String key) => _serial(() async {
+    if (_closed) throw LocalRpcError.unavailable;
+    await _store.open();
+    final seq = _store._reports[key];
+    return seq == null ? null : _itemId(seq);
+  });
+
+  Future<String> readLeadReply(
+    String persona,
+    String key,
+    String messageId,
+    Future<void> Function() verify,
+  ) => _serial(() async {
+    if (_closed) throw LocalRpcError.unavailable;
+    await verify();
+    if (_closed) throw LocalRpcError.unavailable;
+    await _store.open();
+    final text = await _store.reportText(persona, key, messageId);
+    await verify();
+    if (_closed) throw LocalRpcError.unavailable;
+    return text;
+  });
+
+  Future<String> publishLeadReply(
+    String key,
+    String text,
+    Future<void> Function() verify,
+  ) => _serial(() async {
+    if (!_operation.hasMatch(key) ||
+        text.trim().isEmpty ||
+        !_fitsMessage(text)) {
+      throw LocalRpcError.invalidParams;
+    }
+    if (_closed) throw LocalRpcError.unavailable;
+    await _store.open();
+    await verify();
+    if (_closed) throw LocalRpcError.unavailable;
+    return _store.appendReport(key, text);
+  });
+
   Future<RpcValues> handle(
     LocalRpcIdentity caller,
     String method,
