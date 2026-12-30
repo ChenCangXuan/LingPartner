@@ -8,7 +8,7 @@
 
 有心事，找它聊聊。你也可以说「这句话替我记下来」，或是「明天出门时提醒我」。忙不过来时，在手机上把工作交给它和团队，给自己腾出一个晚上。
 
-**[自行构建](#自行构建) · [配对指南](docs/guides/远程连接-手机连电脑.md) · [提交问题](https://github.com/ChenCangXuan/LingPartner/issues/new?template=bug_report.yml) · [参与开发](CONTRIBUTING.md)**
+**[自行构建](#自行构建) · [配对指南](docs/guides/远程连接-手机连电脑.md) · [反馈与建议](https://github.com/ChenCangXuan/LingPartner/issues/new/choose) · [参与贡献](CONTRIBUTING.md) · [私密报告安全问题](https://github.com/ChenCangXuan/LingPartner/security/advisories/new)**
 
 ## 「今天的课，我又没讲完。」
 
@@ -91,6 +91,14 @@ Android 独立签名发布需要两个独立参数，均不能使用个人版签
 - `DSH_COMMUNITY_CERT_SHA256`：该签名证书的 64 位小写十六进制 SHA-256。
 
 Windows 社区版先执行 `windows-release`，再执行 `windows-installer` 生成 Inno 安装包。默认只构建，不上传。
+
+## 一起改进灵伙伴
+
+第一次来，可以帮忙复现一个问题、试读配对指南，或给离线检查补个例子。无需加入团队。先看看[已有讨论](https://github.com/ChenCangXuan/LingPartner/issues)和[欢迎帮忙的任务](https://github.com/ChenCangXuan/LingPartner/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22)。列表暂时为空时，也欢迎从自己遇到的小问题开始。
+
+[报告故障](https://github.com/ChenCangXuan/LingPartner/issues/new?template=bug_report.yml) · [提出改进](https://github.com/ChenCangXuan/LingPartner/issues/new?template=feature_request.yml) · [分享使用场景](https://github.com/ChenCangXuan/LingPartner/issues/new?template=idea.yml) · [第一次提交修改](CONTRIBUTING.md)
+
+普通 Issue、PR 和草稿 PR 都是公开的。疑似漏洞或数据泄露请[私密报告](https://github.com/ChenCangXuan/LingPartner/security/advisories/new)。请勿上传真实对话、配对码、密钥或原始日志。
 
 ## 连接与反馈
 

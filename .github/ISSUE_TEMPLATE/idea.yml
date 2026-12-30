@@ -1,12 +1,14 @@
 name: 分享使用场景
 description: 说说你希望灵伙伴接手什么，哪些事要由你决定。
+title: "[场景] "
+labels: ["community"]
 body:
   - type: markdown
     attributes:
       value: |
         欢迎说说你希望伙伴接手的事情。用虚构的例子描述操作和预期就好。
 
-        请勿上传日志、截图或填写个人信息。安全问题请先看[安全反馈](https://github.com/ChenCangXuan/LingPartner/blob/main/SECURITY.md)。
+        本页公开，请勿上传日志、截图或填写个人信息。疑似漏洞请改用[私密安全报告](https://github.com/ChenCangXuan/LingPartner/security/advisories/new)。
   - type: textarea
     id: scenario
     attributes:

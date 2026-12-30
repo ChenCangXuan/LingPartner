@@ -2,7 +2,9 @@
 
 ## 反馈问题
 
-请使用 [GitHub 私密安全报告](https://github.com/ChenCangXuan/LingPartner/security/advisories/new)。若尚未开放，只在公开区提出需要私下联系的请求。收到维护者的私密联系渠道后，再提供影响版本、最小复现步骤、影响和经过脱敏的截图。公开讨论区和普通合并请求不适合传递敏感细节。
+发现可能泄露数据、绕过权限或影响他人安全的问题，请使用 [GitHub 私密安全报告](https://github.com/ChenCangXuan/LingPartner/security/advisories/new)。先写影响版本、能观察到的现象、可能影响和使用虚构数据的最少步骤。需要协作修复时，请在报告里告知维护者，等收到私下协作邀请后再分享修复方案。
+
+普通 Issue、评论、PR 和草稿 PR 都是公开的。一般咨询和功能建议请[去公开反馈区](https://github.com/ChenCangXuan/LingPartner/issues/new/choose)，使用虚构例子。若无法安全描述，先保留材料，等有合适的私下渠道再提供必要信息。
 
 不要提交真实凭据、认证头、配对码、个人日志、手机数据、签名材料或可利用的完整链接。若凭据已进入历史版本、附件或安装包，请先在服务方撤销并更换，再清理分发副本。删除当前文件无法使旧凭据失效。
 
