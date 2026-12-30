@@ -20,10 +20,10 @@ import '../leads/presentation/lead_avatar.dart';
 enum PersonalDirectoryConnection { online, connecting, offline }
 
 /// 会话来源。手开与受派共用一套行，只在副标题里说明来源。
-enum PersonalSessionOrigin { self, dispatched }
+enum PersonalSessionOrigin { self, dispatched, unknown }
 
 /// 会话行的唯一状态标记，优先级与现有远控列表一致。
-enum PersonalSessionMark { none, pending, running, unread }
+enum PersonalSessionMark { none, pending, running, unread, unknown }
 
 /// 一位负责人的目录投影；配色只认名册里的 paletteKey。
 @immutable
@@ -64,6 +64,7 @@ class PersonalWorkSession {
     this.dispatchedBy,
     this.executorLabel,
     this.updatedLabel,
+    this.updated = 0,
     this.mark = PersonalSessionMark.none,
     this.readOnly = false,
     this.depth = 0,
@@ -84,6 +85,7 @@ class PersonalWorkSession {
 
   /// 已由宿主格式化好的时间，例如「刚才」。
   final String? updatedLabel;
+  final int updated;
   final PersonalSessionMark mark;
 
   /// 电脑端被占用或只能查看时为真；仍可点开历史。
@@ -223,8 +225,7 @@ class _PersonalWorkDirectoryState extends State<PersonalWorkDirectory> {
     return <String>[
       if (group.pinned) '常用',
       path.isEmpty ? '未关联目录' : path,
-      if (group.leads.isNotEmpty) '${group.leads.length} 位负责人',
-      '${group.sessions.length} 场会话',
+
     ].join(' · ');
   }
 
@@ -437,16 +438,24 @@ class _PersonalWorkDirectoryState extends State<PersonalWorkDirectory> {
     final String dispatcher = (session.dispatchedBy ?? '').trim();
     final String origin = session.origin == PersonalSessionOrigin.dispatched
         ? (dispatcher.isEmpty ? '受派会话' : '由 $dispatcher 派出')
-        : '手开会话';
+        : session.origin == PersonalSessionOrigin.self
+        ? '手开会话'
+        : '';
     final String executor = (session.executorLabel ?? '').trim();
     final String updated = (session.updatedLabel ?? '').trim();
     final String subtitle = <String>[
       if (executor.isNotEmpty) executor,
-      origin,
+      if (origin.isNotEmpty) origin,
       if (session.readOnly) '仅可查看',
       if (updated.isNotEmpty) updated,
     ].join(' · ');
     final Widget? mark = switch (session.mark) {
+      PersonalSessionMark.unknown => const AppInfoPill(
+        label: '结果未知',
+        tone: AppInfoPillTone.warning,
+        compact: true,
+        legibleText: true,
+      ),
       PersonalSessionMark.pending => const AppInfoPill(
         label: '待确认',
         tone: AppInfoPillTone.warning,
@@ -473,7 +482,7 @@ class _PersonalWorkDirectoryState extends State<PersonalWorkDirectory> {
         'personal.directory.session.${group.id}.${session.id}',
       ),
       title: session.title,
-      subtitle: subtitle,
+      subtitle: subtitle.isEmpty ? null : subtitle,
       icon:
           session.icon ??
           (session.origin == PersonalSessionOrigin.dispatched

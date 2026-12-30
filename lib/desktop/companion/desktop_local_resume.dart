@@ -17,6 +17,7 @@ import '../local_rpc_types.dart' show DesktopWorkCall;
 import '../local_rpc.dart';
 import 'desktop_tool_scope.dart' show localCodexSourceId;
 import 'desktop_work_association.dart';
+import 'desktop_tool_guard.dart';
 import 'desktop_resume_sheet.dart';
 
 part 'desktop_local_association.dart';
@@ -39,8 +40,19 @@ typedef _OpenSession = ({
 /// One live connection per user-confirmed thread. The source used to discover
 /// sessions remains read-only, including while another thread is running.
 final class DesktopLocalSessions {
-  DesktopLocalSessions(this.runtime, {DesktopLocalOpen? open})
-    : _open = open ?? _resume;
+  DesktopLocalSessions(
+    this.runtime, {
+    DesktopLocalOpen? open,
+    DesktopWorkCall? request,
+  }) : _open =
+           open ??
+           ((origin, root, current) => DesktopToolGuard.open(
+             request,
+             provider: 'codex',
+             root: root.rootId,
+             writable: false,
+             launch: () => _resume(origin, root, current),
+           ));
 
   final DesktopExecutionRuntime runtime;
   final DesktopLocalOpen _open;
@@ -248,6 +260,9 @@ class _DesktopExecutionWorkspaceState extends State<DesktopExecutionWorkspace> {
           readLocalCodexConversation: runtime.readLocalCodexConversation,
           localResume: (available: sessions._available, review: _enter),
           ready: widget.ready,
+          officeRequest: widget.request == null
+              ? null
+              : (params) => widget.request!('office.request', params),
           onBack: widget.onBack,
         ),
         for (final entry in entries)

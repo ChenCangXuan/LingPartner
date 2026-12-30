@@ -6,8 +6,12 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:uuid/uuid.dart';
 
 import '../executors/work_tool_port.dart';
+import '../executors/codex_work_port.dart';
+import 'desktop_tool_policy.dart';
 import '../local_rpc_types.dart';
 import '../workspaces/workspace_root_registry.dart';
+
+part 'desktop_office_originals.dart';
 
 typedef OpenOfficeTool = Future<WorkToolPort> Function(
   DesktopWorkspaceGrantRecord root,
@@ -23,6 +27,8 @@ final class DesktopOfficeSessions {
     required this.open,
     required this.rootFor,
     this.capture,
+    this.checkSource,
+    this.paused,
   }) {
     db.execute('''
       CREATE TABLE IF NOT EXISTS office_threads(
@@ -42,6 +48,7 @@ final class DesktopOfficeSessions {
       if (const {
         'starting',
         'running',
+        'submitted',
         'waiting',
         'sending',
         'stopping',
@@ -51,6 +58,90 @@ final class DesktopOfficeSessions {
     }
   }
   final Database db;
+  late final policy = DesktopToolPolicy(db);
+  final bool Function()? paused;
+  final Future<String> Function(
+    DesktopWorkspaceGrantRecord root,
+    DesktopProvider key,
+  )?
+  checkSource;
+
+  int active(DesktopProvider key, String? root) => _ports.entries.where((
+    entry,
+  ) {
+    final port = entry.value;
+    if (!port.running &&
+        port.requests.isEmpty &&
+        !_inFlight.contains(entry.key)) {
+      return false;
+    }
+    final row = _row(entry.key);
+    return row['provider'] == key.name && (root == null || row['root'] == root);
+  }).length;
+
+  void _require(RpcValues row) {
+    if (_closed) throw LocalRpcError.unavailable;
+    if (paused?.call() == true) throw const WorkToolFailure('电脑已暂停接收新工作。');
+    policy.require(
+      row['provider'] as String,
+      row['root'] as String,
+      writable: row['writable'] == true,
+    );
+  }
+
+  Future<void> _check(
+    DesktopWorkspaceGrantRecord root,
+    RpcValues row,
+    WorkToolPort? tool,
+  ) async {
+    _require(row);
+    if (checkSource != null) {
+      final revision = await checkSource!(
+        root,
+        DesktopProvider.parse(row['provider']),
+      );
+      if (row['programRevision'] != null &&
+          revision != row['programRevision']) {
+        throw const WorkToolFailure('原工具或工作区对应关系已变化，请重新核实。');
+      }
+      row['programRevision'] = revision;
+    }
+    if (tool is CodexWorkPort) {
+      final account = await tool.accountBinding();
+      if (account == null ||
+          (row['account'] != null && row['account'] != account)) {
+        throw const WorkToolFailure('无法核对原 Codex 账号，请在电脑上检查登录状态。');
+      }
+      row['account'] = account;
+    }
+    _require(row);
+  }
+
+  /// Recheck the exact submitted version before approving a delivery.
+  Future<void> verifyLeadWork(String id, int revision) async {
+    final row = _row(_id(id));
+    final port = _ports[id];
+    if (port == null ||
+        !port.connected ||
+        row['external'] != port.sessionId ||
+        row['revision'] != revision ||
+        _inFlight.contains(id)) {
+      throw LocalRpcError.conflict;
+    }
+    final root = await _verify(row);
+    await _check(root, row, port);
+    await _verify(row);
+    _require(row);
+    if (!identical(_ports[id], port) ||
+        !port.connected ||
+        port.running ||
+        port.requests.isNotEmpty ||
+        _row(id)['revision'] != revision ||
+        _inFlight.contains(id)) {
+      throw LocalRpcError.conflict;
+    }
+  }
+
   final OpenOfficeTool open;
   final Future<List<RpcValues>> Function(
     DesktopWorkspaceGrantRecord root,
@@ -59,6 +150,8 @@ final class DesktopOfficeSessions {
   capture;
   final _capturing = <String, Future<void>>{};
   final Future<DesktopWorkspaceGrantRecord> Function(String id) rootFor;
+  final _changes = StreamController<String>.broadcast();
+  Stream<String> get threadChanges => _changes.stream;
   final _ports = <String, WorkToolPort>{};
   final _subscriptions = <String, StreamSubscription<void>>{};
   final _inFlight = <String>{};
@@ -95,6 +188,7 @@ final class DesktopOfficeSessions {
       updated,
       jsonEncode(row),
     ]);
+    _changes.add(row['id'] as String);
     return row;
   }
 
@@ -137,6 +231,31 @@ final class DesktopOfficeSessions {
     ];
   }
 
+  bool _accepted(String id) {
+    if (db
+        .select(
+          "SELECT 1 FROM sqlite_master WHERE type='table' AND name='lead_actions'",
+        )
+        .isEmpty){
+      return false;
+    }
+    return db.select(
+      'SELECT 1 FROM lead_actions WHERE thread=? AND accepted IS NOT NULL LIMIT 1',
+      [id],
+    ).isNotEmpty;
+  }
+
+  void _requireMutable(String id) {
+    if (_accepted(id)) {
+      throw const WorkToolFailure('此版本已验收，请另开会话继续工作。');
+    }
+  }
+
+  bool _missingCodexIdentity(RpcValues row) =>
+      checkSource != null &&
+      row['provider'] == 'codex' &&
+      (row['account'] is! String || (row['account'] as String).isEmpty);
+
   Future<RpcValues> read(String id, {int before = 0}) async {
     await _capturing[id];
     final row = _row(_id(id));
@@ -155,7 +274,9 @@ final class DesktopOfficeSessions {
       begin--;
     }
     return {
-      ...row,
+      ...(Map<String, Object?>.of(row)..remove('account')),
+      if (_accepted(id)) 'accepted': true,
+      if (_missingCodexIdentity(row)) 'resumeBlocked': '旧会话缺少原账号记录，请在原工具中继续。',
       'lines': [
         for (int i = begin; i < end; i++)
           _withOriginals(id, i, lines[i] as RpcValues),
@@ -163,29 +284,6 @@ final class DesktopOfficeSessions {
       'before': begin,
       'live': _ports[id]?.connected == true,
     };
-  }
-
-  RpcValues _withOriginals(String id, int i, RpcValues line) {
-    if (line['role'] != 'assistant') {
-      return line;
-    }
-    final items = db.select(
-      'SELECT name,digest,length(payload)*3/4 - CASE WHEN substr(payload,-2)=\'==\' THEN 2 WHEN substr(payload,-1)=\'=\' THEN 1 ELSE 0 END AS size FROM office_originals WHERE thread=? AND line=? AND message=?',
-      [id, i, _hash(line)],
-    );
-    return items.isEmpty
-        ? line
-        : {
-            ...line,
-            'attachments': [
-              for (final item in items)
-                {
-                  'name': item['name'],
-                  'digest': item['digest'],
-                  'size': item['size'],
-                },
-            ],
-          };
   }
 
   Future<RpcValues> original(
@@ -209,37 +307,9 @@ final class DesktopOfficeSessions {
     return {'name': name, 'digest': digest, 'data': result.single['payload']};
   }
 
-  Future<void> _collect(
-    String id,
-    RpcValues row,
-    int index,
-    RpcValues line,
-    Set<String> paths,
-  ) async {
-    try {
-      final root = await _verify(row);
-      final outputs = await capture!(root, paths);
-      if (_closed) {
-        return;
-      }
-      for (final file in outputs) {
-        final bytes = base64Decode(file['data'] as String);
-        if (sha256.convert(bytes).toString() != file['digest']) {
-          continue;
-        }
-        db.execute(
-          'INSERT OR IGNORE INTO office_originals VALUES(?,?,?,?,?,?)',
-          [id, index, _hash(line), file['name'], file['digest'], file['data']],
-        );
-      }
-    } on Object {
-      // Only a verified original can be presented as an attachment.
-    }
-  }
-
   Future<DesktopWorkspaceGrantRecord> _verify(RpcValues row) async {
     final root = await rootFor(row['root'] as String);
-    if (root.identityDigest != row['identity']) {
+    if (root.rootId != row['root'] || root.identityDigest != row['identity']) {
       throw const WorkToolFailure('目录已变化，请重新选择。');
     }
     return root;
@@ -267,7 +337,12 @@ final class DesktopOfficeSessions {
         : _decode(result);
   }
 
-  void _snapshot(String id, WorkToolPort tool, {bool freshTurn = true}) {
+  void _snapshot(
+    String id,
+    WorkToolPort tool, {
+    bool freshTurn = true,
+    bool acceptedPrompt = false,
+  }) {
     if (_closed || !identical(_ports[id], tool)) {
       return;
     }
@@ -287,6 +362,10 @@ final class DesktopOfficeSessions {
         ? 'failed'
         : last == WorkToolSpeaker.assistant
         ? 'answered'
+        : row['provider'] == 'dsh' &&
+              (acceptedPrompt || row['state'] == 'submitted') &&
+              (last == null || last == WorkToolSpeaker.user)
+        ? 'submitted'
         : 'unknown';
     final questions = [
       for (final ask in tool.requests)
@@ -365,6 +444,7 @@ final class DesktopOfficeSessions {
     final resuming = action == 'resume';
     final id = starting ? const Uuid().v4() : _id(input['id']);
     await _capturing[id];
+    if (!starting && action != 'stop') _requireMutable(id);
     final text = input['text'];
     if ((starting || action == 'send') &&
         (text is! String || text.trim().isEmpty || text.length > 32000)) {
@@ -372,7 +452,16 @@ final class DesktopOfficeSessions {
     }
     final RpcValues row;
     if (starting) {
-      final agy = input['provider'] == 'agy';
+      final key = DesktopProvider.parse(input['provider']);
+      final agy = key == DesktopProvider.agy;
+      if (key == DesktopProvider.dsh &&
+          (checkSource == null ||
+              input['writable'] != true ||
+              input['option'] is! String ||
+              input['model'] != null ||
+              input['effort'] != null)) {
+        throw const WorkToolFailure('请核对 DSH 主机、工作区和控制授权。');
+      }
       if (agy &&
           (input['model'] != null ||
               input['effort'] != null ||
@@ -381,8 +470,7 @@ final class DesktopOfficeSessions {
               !RegExp(r'^[0-9a-f]{64}$').hasMatch(input['option'] as String))) {
         throw const WorkToolFailure('请确认使用电脑上已安装的 Antigravity 和本机账号权限。');
       }
-      if ((!agy && input['provider'] != 'codex') ||
-          input['writable'] is! bool ||
+      if (input['writable'] is! bool ||
           (input['model'] == null) != (input['effort'] == null) ||
           input['model'] != null &&
               (input['model'] is! String ||
@@ -396,7 +484,7 @@ final class DesktopOfficeSessions {
         'identity': input['identity'],
         'title': String.fromCharCodes((text as String).trim().runes.take(72)),
         'provider': input['provider'],
-        if (agy) 'programRevision': input['option'],
+        if (input['option'] != null) 'programRevision': input['option'],
         'model': input['model'],
         'effort': input['effort'],
         'writable': input['writable'],
@@ -406,6 +494,28 @@ final class DesktopOfficeSessions {
       };
     } else {
       row = _row(id);
+      for (final key in [
+        'provider',
+        'identity',
+        'root',
+        'writable',
+        'model',
+        'effort',
+      ]) {
+        if (input.containsKey(key) && input[key] != row[key]) {
+          throw const WorkToolFailure('不能修改原会话的工具、目录或授权。');
+        }
+      }
+      if ((action == 'send' || action == 'answer') &&
+          const {
+            'unknown',
+            'starting',
+            'sending',
+            'submitted',
+            'stopping',
+          }.contains(row['state'])) {
+        throw const WorkToolFailure('上一项操作结果尚未确认，请先核实原会话。');
+      }
       if (input['revision'] != row['revision'] ||
           input['external'] != row['external']) {
         throw const WorkToolFailure('会话已有更新，请查看最新一轮。');
@@ -415,6 +525,9 @@ final class DesktopOfficeSessions {
       }
     }
     if (resuming) {
+      if (_missingCodexIdentity(row)) {
+        throw const WorkToolFailure('旧会话没有可核对的 Codex 账号记录，请在原工具中继续。');
+      }
       if (_ports[id]?.connected == true ||
           row['external'] is! String ||
           (row['external'] as String).isEmpty) {
@@ -425,7 +538,12 @@ final class DesktopOfficeSessions {
       }
     }
     final root = await _verify(row);
+    if (action != 'stop') {
+      await _check(root, row, resuming ? null : _ports[id]);
+      await _verify(row);
+    }
     await recheck();
+    if (action != 'stop') _require(row);
     if (_closed) {
       throw LocalRpcError.unavailable;
     }
@@ -442,6 +560,7 @@ final class DesktopOfficeSessions {
     if (!starting && _row(id)['revision'] != row['revision']) {
       throw const WorkToolFailure('请先刷新会话。');
     }
+    if (!starting && action != 'stop') _requireMutable(id);
     if (!_inFlight.add(id)) {
       throw const WorkToolFailure('正在处理上一项操作，请稍后核实。');
     }
@@ -472,6 +591,7 @@ final class DesktopOfficeSessions {
           await recheck();
           await _verify(row);
         }
+        _require(row);
         final port = await open(root, row, () => !_closed);
         try {
           if (!port.connected || port.sessionId.isEmpty || _closed) {
@@ -498,14 +618,22 @@ final class DesktopOfficeSessions {
               throw const WorkToolFailure('工具记录与本机会话不一致，保留原记录。');
             }
           }
-          await recheck();
+          await _check(root, row, port);
           await _verify(row);
+          await recheck();
+          _require(row);
           if (_closed) throw LocalRpcError.unavailable;
         } catch (_) {
           await port.close();
           rethrow;
         }
-        _save({..._row(id), 'external': port.sessionId, 'state': 'sending'});
+        _save({
+          ..._row(id),
+          'account': ?row['account'],
+          'programRevision': ?row['programRevision'],
+          'external': port.sessionId,
+          'state': 'sending',
+        });
         tool = _ports[id] = port;
         _subscriptions[id] = port.changes.listen(
           (_) => _snapshot(id, port),
@@ -520,8 +648,6 @@ final class DesktopOfficeSessions {
             }
           },
         );
-        await recheck();
-        await _verify(row);
       }
       if (tool == null || !tool.connected) {
         throw const WorkToolFailure('原工具已断开，请先核实原会话。');
@@ -536,6 +662,10 @@ final class DesktopOfficeSessions {
           'id': id,
           'external': tool.sessionId,
         });
+      }
+      if (action != 'stop') {
+        _require(row);
+        _requireMutable(id);
       }
       if (starting || action == 'send') {
         if (tool.running || tool.requests.isNotEmpty) {
@@ -569,7 +699,7 @@ final class DesktopOfficeSessions {
           text: text as String?,
         );
       }
-      _snapshot(id, tool);
+      _snapshot(id, tool, acceptedPrompt: starting || action == 'send');
       return _complete(operation, {
         'operation': operation,
         'id': id,
@@ -619,6 +749,7 @@ final class DesktopOfficeSessions {
       await p.close();
     }
     _ports.clear();
+    await _changes.close();
     db.dispose();
   }
 }

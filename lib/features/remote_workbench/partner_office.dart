@@ -1,14 +1,21 @@
 import 'dart:async';
 import 'dart:convert';
 
+import '../../core/partner/companion_profile.dart';
+import '../../widgets/common/app_center_dialog.dart';
+
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/extensions/context_extension.dart';
 import '../leads/presentation/lead_avatar.dart';
+import '../leads/presentation/workspace_lead_page.dart';
+import '../task/presentation/cockpit/work_discussion_groups.dart';
+import '../../desktop/local_rpc_types.dart' show DesktopWorkCall;
 import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../core/theme/partner_theme.dart' show PartnerTheme;
 import '../../remote/partner_link/partner_office_reads.dart';
 import '../../remote/partner_link/partner_work_cache.dart';
 import '../../remote/partner_link/partner_link_base.dart';
@@ -26,64 +33,21 @@ import '../../widgets/common/app_input.dart';
 import '../../widgets/common/app_overflow_menu.dart';
 import '../../widgets/common/partner_surface.dart';
 import '../../widgets/common/primary_page_scaffold.dart';
+import '../../widgets/common/partner_group_mark.dart';
+import 'session_directory_actions.dart';
 import 'personal_work_directory.dart';
+import 'office_tool_manager.dart';
 
+part 'partner_office_connection.dart';
+part 'partner_office_files.dart';
+part 'partner_office_thread_view.dart';
 part 'partner_office_thread.dart';
+part 'partner_office_lead_work.dart';
+part 'partner_office_team.dart';
 
-typedef OfficeData = Map<String, Object?>;
-typedef OfficeRequest = Future<OfficeData> Function(OfficeData);
-
-class OfficeProblem implements Exception {
-  const OfficeProblem(this.message);
-  final String message;
-}
-
-String? _toolLabel(Object? provider) => switch (provider) {
-  'codex' => 'Codex',
-  'agy' => 'Antigravity',
-  String name when name.trim().isNotEmpty => name,
-  _ => null,
-};
-
-String _notice(Object e) => e is OfficeProblem
-    ? e.message
-    : e is PartnerLinkRefusal
-    ? e.message
-    : '暂时无法核实电脑上的结果，请检查连接。';
-
-Future<PartnerWorkPreview> _phonePreview([String? session]) async {
-  final context = await PartnerLinkRuntime.accountProvider();
-  if (context == null) {
-    throw const OfficeProblem('还没连接电脑。');
-  }
-  final service = PartnerLinkRuntime.service;
-  final current = await service.current(
-    account: context.account,
-    origin: context.origin,
-  );
-  if (current == null) {
-    throw const OfficeProblem('还没连接电脑。');
-  }
-  if (session != null && current.sessionId != session) {
-    throw const OfficeProblem('配对已变化，请重新打开工作区。');
-  }
-  if (!current.scopes.containsAll(PartnerLinkScopes.all)) {
-    throw const OfficeProblem('已有连接仅支持部分操作，请用新版电脑重新配对。');
-  }
-  return PartnerWorkPreview(
-    service,
-    current,
-    accountProvider: PartnerLinkRuntime.presenceProvider,
-  );
-}
-
-Future<OfficeData> _call(OfficeRequest request, OfficeData data) async {
-  final result = await request(data);
-  if (result['error'] case final String message) {
-    throw OfficeProblem(message);
-  }
-  return result;
-}
+/// Keep the parent route and its unsent draft alive until the user returns.
+Future<void> _pushOfficePage(NavigatorState navigator, Widget page) =>
+    navigator.push(MaterialPageRoute<void>(builder: (_) => page));
 
 /// Both navigation shells present the very same workspaces and threads.
 /// Retain the paired request instance while a detail is open: a new pairing
@@ -99,8 +63,20 @@ class PartnerOfficeDirectory extends StatefulWidget {
     this.onAdd,
     this.session,
     this.onLead,
+    this.hub = false,
+    this.desktopCall,
+    this.query = '',
+    this.people = const [],
+    this.openPage,
+    this.actions,
   });
   final BuildContext pageContext;
+  final bool hub;
+  final DesktopWorkCall? desktopCall;
+  final String query;
+  final List<PersonalWorkspaceLead> people;
+  final Future<void> Function(Widget page)? openPage;
+  final SessionDirectoryActions? actions;
   final OfficeRequest? request;
   final Future<void> Function(OfficeRequest)? onAdd;
   final String? session;
@@ -117,6 +93,23 @@ class _OfficeDirectoryState extends State<PartnerOfficeDirectory> {
   String? _error;
   bool _loading = false;
   int _epoch = 0;
+  WorkGroups? _groupService;
+  String? _groupIssue;
+  List<WorkGroup> _rooms = const [];
+  void _setGroups(WorkGroups? service, List<WorkGroup> rooms, String? issue) {
+    setState(() {
+      _groupService = service;
+      _rooms = rooms;
+      _groupIssue = issue;
+    });
+  }
+
+  void _clearGroups() {
+    _groupService = null;
+    _rooms = const [];
+    _groupIssue = null;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -128,6 +121,7 @@ class _OfficeDirectoryState extends State<PartnerOfficeDirectory> {
     super.didUpdateWidget(old);
     if (old.session != widget.session ||
         (old.request == null) != (widget.request == null)) {
+      _clearGroups();
       _roots = [];
       _request = null;
       _preview = null;
@@ -138,6 +132,7 @@ class _OfficeDirectoryState extends State<PartnerOfficeDirectory> {
   Future<void> _refresh() async {
     final epoch = ++_epoch;
     _loading = true;
+    var verified = widget.request != null;
     try {
       final preview = widget.request == null
           ? await _phonePreview(widget.session)
@@ -146,10 +141,12 @@ class _OfficeDirectoryState extends State<PartnerOfficeDirectory> {
       if (_preview != null &&
           preview != null &&
           !preview.credential.isSameCredential(_preview!.credential)) {
+        _clearGroups();
         _roots = [];
         _request = null;
       }
       _preview = preview;
+      verified = true;
       final OfficeRequest request =
           widget.request ??
           (params) => PartnerOfficeReads.request(
@@ -165,11 +162,15 @@ class _OfficeDirectoryState extends State<PartnerOfficeDirectory> {
       if (!mounted || epoch != _epoch) {
         return;
       }
-      _roots = [
-        for (final item in (data['roots'] as List).cast<OfficeData>())
-          Map.of(item),
-      ];
+      final roots = <String, OfficeData>{};
+      for (final item in (data['roots'] as List).cast<OfficeData>()) {
+        roots[item['rootId'] as String] = Map.of(item);
+      }
+      _roots = roots.values.toList();
       _request = request;
+      if (widget.hub && (preview != null || widget.desktopCall != null)) {
+        unawaited(_loadGroups(epoch, request));
+      }
       if (preview != null) {
         unawaited(
           PartnerWorkCache.instance
@@ -180,6 +181,12 @@ class _OfficeDirectoryState extends State<PartnerOfficeDirectory> {
       _error = null;
     } catch (e) {
       if (mounted && epoch == _epoch) {
+        _clearGroups();
+        if (!verified || e is PartnerLinkRefusal) {
+          _roots = [];
+          _request = null;
+          _preview = null;
+        }
         _error = _notice(e);
       }
     } finally {
@@ -202,6 +209,7 @@ class _OfficeDirectoryState extends State<PartnerOfficeDirectory> {
       if (!mounted ||
           epoch != _epoch ||
           last == null ||
+          _preview != preview ||
           (!_loading && _error == null) ||
           _roots.isNotEmpty) {
         return;
@@ -218,7 +226,11 @@ class _OfficeDirectoryState extends State<PartnerOfficeDirectory> {
   Future<void> _show(Widget page) async {
     final navigator = Navigator.of(widget.pageContext);
     widget.close?.call();
-    await navigator.push(MaterialPageRoute<void>(builder: (_) => page));
+    if (widget.openPage case final open?) {
+      await open(page);
+    } else {
+      await _pushOfficePage(navigator, page);
+    }
     if (mounted) {
       await _refresh();
     }
@@ -255,6 +267,27 @@ class _OfficeDirectoryState extends State<PartnerOfficeDirectory> {
 
   OfficeData _find(PersonalWorkspaceGroup g) =>
       _roots.singleWhere((root) => root['rootId'] == g.id);
+  Iterable<OfficeData> _unique(Object? rows, {bool sessions = false}) {
+    final items = <String, OfficeData>{};
+    for (final row in (rows as List? ?? const []).whereType<OfficeData>()) {
+      final id = row['id'];
+      if (id is! String || id.trim().isEmpty) continue;
+      if (sessions &&
+          (row['parentId'] != null ||
+              row['subagent'] == true ||
+              row['kind'] == 'subagent')) {
+        continue;
+      }
+      if (items.containsKey(id) &&
+          ((items[id]!['updated'] as int? ?? 0) >=
+              (row['updated'] as int? ?? 0))) {
+        continue;
+      }
+      items[id] = row;
+    }
+    return items.values;
+  }
+
   List<PersonalWorkspaceGroup> _groups() => [
     for (final r in _roots)
       PersonalWorkspaceGroup(
@@ -263,8 +296,7 @@ class _OfficeDirectoryState extends State<PartnerOfficeDirectory> {
         title: r['name'] as String,
         path: r['path'] as String?,
         leads: [
-          for (final lead
-              in (r['leads'] as List? ?? const []).whereType<OfficeData>())
+          for (final lead in _unique(r['leads']))
             PersonalWorkspaceLead(
               id: lead['id'] as String,
               name: lead['name'] as String,
@@ -273,13 +305,21 @@ class _OfficeDirectoryState extends State<PartnerOfficeDirectory> {
             ),
         ],
         sessions: [
-          for (final row in (r['sessions'] as List).cast<OfficeData>())
+          for (final row in _unique(r['sessions'], sessions: true))
             PersonalWorkSession(
               id: row['id'] as String,
               title: row['title'] as String,
+              updated: row['updated'] as int? ?? 0,
+              origin: switch (row['origin']) {
+                'self' => PersonalSessionOrigin.self,
+                'dispatched' => PersonalSessionOrigin.dispatched,
+                _ => PersonalSessionOrigin.unknown,
+              },
+              dispatchedBy: row['dispatchedBy'] as String?,
               executorLabel: _toolLabel(row['provider']),
               mark: switch (row['state']) {
-                'waiting' || 'unknown' => PersonalSessionMark.pending,
+                'waiting' => PersonalSessionMark.pending,
+                'unknown' => PersonalSessionMark.unknown,
                 'running' ||
                 'sending' ||
                 'starting' => PersonalSessionMark.running,
@@ -290,8 +330,307 @@ class _OfficeDirectoryState extends State<PartnerOfficeDirectory> {
       ),
   ];
 
+  SessionDirectoryActions? get _actions =>
+      widget.actions ?? SessionDirectoryActions.maybeOf(context);
+
+  void _openSession(PersonalWorkspaceGroup group, PersonalWorkSession session) {
+    _show(
+      _OfficeThread(
+        request: _request!,
+        root: _find(group),
+        id: session.id,
+        preview: _preview,
+      ),
+    );
+  }
+
+  void _leave(VoidCallback action) {
+    widget.close?.call();
+    action();
+  }
+
+  void _openLead(PersonalWorkspaceGroup? group, PersonalWorkspaceLead lead) {
+    if ((widget.hub ? _actions?.openLead : null) case final open?) {
+      _leave(() => open(lead.id, group?.id));
+      return;
+    }
+    if (group == null) {
+      widget.onLead?.call(lead.id);
+      return;
+    }
+    _show(
+      _OfficeThread(
+        request: _request!,
+        root: _find(group),
+        id: lead.id,
+        lead: lead,
+        preview: _preview,
+        onProfile: widget.onLead,
+      ),
+    );
+  }
+
+  Widget _heading(
+    String title,
+    String tooltip,
+    VoidCallback? add, {
+    bool local = false,
+  }) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      AppSpacing.sm,
+      AppSpacing.md,
+      AppSpacing.sm,
+      AppSpacing.xs,
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: context.tokenColors.textSecondary,
+              ),
+            ),
+          ),
+        ),
+        if (add != null)
+          AppButton.iconButton(
+            iconData: AppIcons.add,
+            semanticLabel: tooltip,
+            onPressed: local ? add : () => _leave(add),
+          ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
+    final roots = _groups();
+    if (!widget.hub) return _workspaces(roots);
+    final actions = _actions;
+    final query = widget.query.trim().toLowerCase();
+    bool matches(String title) => title.toLowerCase().contains(query);
+    final people = <String, PersonalWorkspaceLead>{
+      for (final root in roots)
+        for (final lead in root.leads) lead.id: lead,
+      for (final lead in widget.people) lead.id: lead,
+      if (actions?.openLead != null)
+        for (final lead in actions!.leads)
+          lead.id: PersonalWorkspaceLead(
+            id: lead.id,
+            name: lead.name,
+            paletteKey: lead.avatarKey,
+          ),
+    };
+    final groups = {
+      for (final room in _rooms) room.id: room.name,
+      if (actions?.openGroup != null)
+        for (final group in actions!.groups) group.id: group.name,
+    };
+    if (_request == null &&
+        roots.isEmpty &&
+        people.isEmpty &&
+        groups.isEmpty &&
+        actions?.assignLead == null &&
+        actions?.createGroup == null &&
+        actions?.error == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _workspaces(roots),
+          if (!_loading && widget.onPair != null) ...[
+            _empty('连接电脑后，就能在这里打开工作区、找负责人、发起群聊或继续最近的会话。'),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: AppButton(
+                variant: AppButtonVariant.neutralText,
+                label: '电脑与配对',
+                onPressed: () => _leave(widget.onPair!),
+              ),
+            ),
+          ],
+        ],
+      );
+    }
+    final recent =
+        [
+          for (final root in roots)
+            for (final session in root.sessions)
+              if (matches(
+                [root.title, session.title, ?session.executorLabel].join(' '),
+              ))
+                (root, session),
+        ]..sort((a, b) {
+          final time = b.$2.updated.compareTo(a.$2.updated);
+          return time != 0 ? time : a.$2.id.compareTo(b.$2.id);
+        });
+    final seen = <String>{};
+    final rows = <Widget>[
+      if (query.isEmpty || _error != null && roots.isEmpty)
+        _workspaces(roots)
+      else
+        for (final root in roots)
+          if (matches([root.title, ?root.path].join(' ')))
+            PartnerActionRow(
+              title: root.title,
+              subtitle: root.path,
+              icon: AppIcons.folder,
+              onTap: () => _show(
+                PartnerOfficeFolderPicker(
+                  request: _request!,
+                  root: _find(root),
+                  preview: _preview,
+                  workspaceLeadPage: actions?.workspaceLeadPage,
+                ),
+              ),
+            ),
+      if (query.isEmpty)
+        _heading(
+          '负责人',
+          '指定负责人',
+          actions?.assignLead ??
+              (_request != null && _error == null && !_loading
+                  ? _assignLead
+                  : null),
+          local: actions?.assignLead == null,
+        ),
+      if (query.isEmpty &&
+          people.isEmpty &&
+          (actions?.assignLead != null || _request != null) &&
+          !_loading &&
+          _error == null &&
+          actions?.error == null)
+        _empty('还没有负责人'),
+      for (final lead in people.values)
+        if (matches(lead.name)) _person(lead, roots),
+      if (query.isEmpty)
+        _heading(
+          '群聊',
+          '发起群聊',
+          actions?.createGroup ?? (_groupService == null ? null : _createGroup),
+          local: actions?.createGroup == null,
+        ),
+      if (_groupIssue case final issue?)
+        PartnerActionRow(title: issue, icon: AppIcons.refresh, onTap: _refresh),
+      if (query.isEmpty &&
+          groups.isEmpty &&
+          (actions?.createGroup != null || _groupService != null) &&
+          actions?.error == null)
+        _empty('还没有群聊'),
+      for (final group in groups.entries)
+        if (matches(group.value))
+          PartnerActionRow(
+            title: group.value,
+            leading: const PartnerGroupMark(),
+            onTap: () {
+              final room = _rooms.where((r) => r.id == group.key).firstOrNull;
+              if (room != null && _groupService != null) {
+                _show(_groupService!.page(room));
+              } else if (actions?.openGroup case final open?) {
+                _leave(() => open(group.key));
+              }
+            },
+          ),
+      if (actions?.error case final message?)
+        PartnerActionRow(
+          title: message,
+          icon: AppIcons.history,
+          onTap: actions?.retry,
+        ),
+      if (query.isEmpty) _heading('最近会话', '', null),
+      if (query.isEmpty && recent.isEmpty && !_loading && _error == null)
+        _empty('还没有工作会话'),
+      for (final (root, session) in recent)
+        if ((query.isNotEmpty || seen.length < 10) && seen.add(session.id))
+          PartnerActionRow(
+            title: session.title,
+            icon: AppIcons.messages,
+            subtitle: [
+              root.title,
+              ?session.executorLabel,
+              if (session.mark == PersonalSessionMark.pending) '待确认',
+              if (session.mark == PersonalSessionMark.unknown) '结果未知',
+              if (session.mark == PersonalSessionMark.running) '进行中',
+            ].join(' · '),
+            onTap: () => _openSession(root, session),
+          ),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ...rows,
+        if (rows.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(AppSpacing.lg),
+            child: Text('没有匹配的项目'),
+          ),
+      ],
+    );
+  }
+
+  Widget _empty(String label) => Padding(
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppSpacing.sm,
+      vertical: AppSpacing.xs,
+    ),
+    child: Text(
+      label,
+      style: Theme.of(context).textTheme.bodySmall
+          ?.copyWith(color: context.tokenColors.textSecondary),
+    ),
+  );
+
+  Widget _person(
+    PersonalWorkspaceLead lead,
+    List<PersonalWorkspaceGroup> roots,
+  ) {
+    final linked = roots
+        .where((g) => g.leads.any((l) => l.id == lead.id))
+        .toList();
+    final direct = _actions?.openLead != null;
+    return PartnerActionRow(
+      title: lead.name,
+      leading: LeadAvatar(
+        paletteKey: lead.paletteKey,
+        size: LeadAvatar.signatureSize,
+      ),
+      subtitle: linked.isEmpty && !direct ? '查看负责人资料' : null,
+      onTap: () async {
+        if (linked.length < 2 || direct) {
+          _openLead(linked.length == 1 ? linked.first : null, lead);
+          return;
+        }
+        final scope = await showModalBottomSheet<PersonalWorkspaceGroup>(
+          context: context,
+          builder: (sheet) => SafeArea(
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                for (final root in linked)
+                  PartnerActionRow(
+                    title: root.title,
+                    subtitle: root.path,
+                    icon: AppIcons.folder,
+                    onTap: () => Navigator.pop(sheet, root),
+                  ),
+              ],
+            ),
+          ),
+        );
+        if (mounted &&
+            scope != null &&
+            _roots.any((r) => r['rootId'] == scope.id)) {
+          _openLead(scope, lead);
+        }
+      },
+    );
+  }
+
+  Widget _workspaces(List<PersonalWorkspaceGroup> groups) {
     final request = _request;
     if (_loading && request == null) {
       return const LinearProgressIndicator();
@@ -314,9 +653,10 @@ class _OfficeDirectoryState extends State<PartnerOfficeDirectory> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (_preview case final work?) ConnectedComputerLine(preview: work),
+        if (!widget.hub && _preview != null)
+          ConnectedComputerLine(preview: _preview!),
         PersonalWorkDirectory(
-          groups: _groups(),
+          groups: groups,
           onOpenAllWorkspaces: widget.onOpenAll,
           connection: _loading
               ? PersonalDirectoryConnection.connecting
@@ -329,7 +669,13 @@ class _OfficeDirectoryState extends State<PartnerOfficeDirectory> {
             final add = widget.onAdd;
             if (add == null) {
               await _show(
-                PartnerOfficeFolderPicker(request: request, preview: _preview),
+                PartnerOfficeFolderPicker(
+                  request: request,
+                  preview: _preview,
+                  workspaceLeadPage: widget.hub
+                      ? _actions?.workspaceLeadPage
+                      : null,
+                ),
               );
             } else {
               await add(request);
@@ -340,321 +686,20 @@ class _OfficeDirectoryState extends State<PartnerOfficeDirectory> {
             _OfficeThread(request: request, root: _find(g), preview: _preview),
           ),
           onOpenWorkspaceFiles: (g) => _show(
-            PartnerOfficeFolderPicker(request: request, root: _find(g)),
+            PartnerOfficeFolderPicker(
+              request: request,
+              root: _find(g),
+              preview: _preview,
+              workspaceLeadPage: widget.hub
+                  ? _actions?.workspaceLeadPage
+                  : null,
+            ),
           ),
           onMoreSessions: _more,
-          onOpenLead: (g, lead) => _show(
-            _OfficeThread(
-              request: request,
-              root: _find(g),
-              id: lead.id,
-              lead: lead,
-              preview: _preview,
-              onProfile: widget.onLead,
-            ),
-          ),
-          onOpenSession: (g, session) => _show(
-            _OfficeThread(
-              request: request,
-              root: _find(g),
-              id: session.id,
-              preview: _preview,
-            ),
-          ),
+          onOpenLead: _openLead,
+          onOpenSession: _openSession,
         ),
       ],
     );
   }
 }
-
-class PartnerOfficeFolderPicker extends StatefulWidget {
-  const PartnerOfficeFolderPicker({
-    super.key,
-    required this.request,
-    this.root,
-    this.preview,
-  });
-  final PartnerWorkPreview? preview;
-  final OfficeRequest request;
-  final OfficeData? root;
-  @override
-  State<PartnerOfficeFolderPicker> createState() => _FoldersState();
-}
-
-class _FoldersState extends State<PartnerOfficeFolderPicker> {
-  final _items = <OfficeData>[];
-  String _operation = const Uuid().v4();
-  final _parents = <String?>[];
-  String? _path;
-  OfficeData? _chosen;
-  int _generation = 0;
-  bool _creating = false;
-
-  void _visit(String? path) {
-    _generation++;
-    _path = path;
-    _folder = null;
-    _items.clear();
-    _next = null;
-    _truncated = false;
-    _busy = false;
-    _operation = const Uuid().v4();
-    _load();
-  }
-
-  void _back() {
-    if (_creating) return;
-    if (_parents.isEmpty) {
-      Navigator.of(context).pop();
-    } else {
-      _visit(_parents.removeLast());
-    }
-  }
-
-  OfficeData? _folder;
-  int? _next;
-  String? _error;
-  bool _busy = false;
-  bool _truncated = false;
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    if (_busy) {
-      return;
-    }
-    final generation = _generation;
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      final root = widget.root;
-      final page = await _call(
-        widget.request,
-        root == null
-            ? {'action': 'browse', 'path': ?_path, 'cursor': ?_next}
-            : {
-                'action': 'files',
-                'root': root['rootId'],
-                'identity': root['identityDigest'],
-                'cursor': ?_next,
-              },
-      );
-      if (!mounted || generation != _generation) {
-        return;
-      }
-      if (_next == null) {
-        _items.clear();
-      }
-      _items.addAll((page['items'] as List).cast<OfficeData>());
-      _next = page['nextCursor'] as int?;
-      _truncated = page['truncated'] == true;
-    } catch (e) {
-      if (generation == _generation) _error = _notice(e);
-    } finally {
-      if (mounted && generation == _generation) {
-        setState(() => _busy = false);
-      }
-    }
-  }
-
-  Future<void> _use() async {
-    if (_busy) return;
-    setState(() {
-      _error = null;
-      _creating = _busy = true;
-    });
-    try {
-      if (_path != null && _folder == null) {
-        _folder = await _call(widget.request, {
-          'action': 'inspect',
-          'path': _path,
-        });
-        if (!mounted) {
-          return;
-        }
-      }
-      final workspace =
-          widget.root ??
-          await _call(widget.request, {
-            'action': 'create',
-            'operation': _operation,
-            'path': _path,
-            'identity': _folder!['identityDigest'],
-          });
-      if (!mounted) {
-        return;
-      }
-      _chosen = workspace;
-    } on TimeoutException {
-      _error = _folder == null
-          ? '电脑还没确认这个目录，请检查连接后重试。'
-          : '暂时没收到创建结果，请返回工作区刷新确认。';
-    } catch (e) {
-      _error = _notice(e);
-    } finally {
-      if (mounted) {
-        setState(() => _creating = _busy = false);
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // Selection completes this route. Back from the new conversation goes
-    // straight to its caller, even after browsing deep folder trees.
-    final chosen = _chosen;
-    if (chosen != null) {
-      return _OfficeThread(
-        request: widget.request,
-        root: chosen,
-        preview: widget.preview,
-      );
-    }
-    final path = _path ?? widget.root?['path'] as String?;
-    return PopScope<void>(
-      canPop: !_creating && _parents.isEmpty,
-      onPopInvokedWithResult: (popped, _) {
-        if (!popped && !_creating && _parents.isNotEmpty) _back();
-      },
-      child: PrimaryPageScaffold(
-        onBack: _back,
-        title: widget.root == null ? '选择电脑文件夹' : '工作区文件',
-        showBack: true,
-        contentPadding: PageInset.pageMargin,
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (path != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-                child: Text(
-                  path,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-            if (_folder?['writeReason'] case final String reason) Text(reason),
-            if (_busy) const LinearProgressIndicator(),
-            if (_error != null)
-              PartnerActionRow(
-                title: _error!,
-                icon: AppIcons.refresh,
-                onTap: _load,
-              ),
-            Expanded(
-              child: ListView(
-                key: PageStorageKey(_path ?? ''),
-                children: [
-                  if (!_busy && _error == null && _items.isEmpty)
-                    Text(widget.root == null ? '这里没有子文件夹。' : '这个工作区还没有文件。'),
-                  for (final item in _items)
-                    PartnerActionRow(
-                      title: item['name'] as String,
-                      subtitle: item['link'] == true ? '链接位置不可选' : null,
-                      icon: item['folder'] == true
-                          ? AppIcons.folder
-                          : AppIcons.noteDoc,
-                      onTap: _busy || item['link'] == true
-                          ? null
-                          : item['folder'] == true
-                          ? () {
-                              _parents.add(_path);
-                              _visit(item['path'] as String);
-                            }
-                          : widget.root == null
-                          ? null
-                          : () => _preview(
-                              context,
-                              widget.request,
-                              widget.root!,
-                              item['name'] as String,
-                            ),
-                    ),
-                  if (_next != null)
-                    AppButton(
-                      variant: AppButtonVariant.text,
-                      label: '加载更多',
-                      onPressed: _busy ? null : _load,
-                    ),
-                  if (_truncated) const Text('项目较多，未能全部列出。'),
-                ],
-              ),
-            ),
-            if (path != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-                child: AppButton(
-                  label: widget.root == null ? '选定并新建会话' : '新建会话',
-                  onPressed: _busy ? null : _use,
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-Future<void> _preview(
-  BuildContext context,
-  OfficeRequest request,
-  OfficeData root,
-  String name, {
-  String? digest,
-  String? id,
-}) => Navigator.of(context).push<void>(
-  MaterialPageRoute(
-    builder: (_) {
-      final load = _call(request, {
-        'action': 'preview',
-        'id': ?id,
-        'root': root['rootId'],
-        'identity': root['identityDigest'],
-        'name': name,
-        'digest': ?digest,
-      });
-      return PrimaryPageScaffold(
-        title: name,
-        showBack: true,
-        contentPadding: PageInset.pageMargin,
-        body: FutureBuilder<OfficeData>(
-          future: load,
-          builder: (context, snap) {
-            if (snap.hasError) {
-              return Text(_notice(snap.error!));
-            }
-            if (!snap.hasData) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            try {
-              final bytes = base64Decode(snap.data!['data'] as String);
-              if (sha256.convert(bytes).toString() != snap.data!['digest']) {
-                throw const FormatException();
-              }
-              if (RegExp(
-                r'\.(png|webp|jpg|jpeg)$',
-                caseSensitive: false,
-              ).hasMatch(name)) {
-                return InteractiveViewer(
-                  child: Image.memory(
-                    bytes,
-                    errorBuilder: (_, _, _) => const Text('无法显示这份图片。'),
-                  ),
-                );
-              }
-              return SingleChildScrollView(
-                child: SelectableText(utf8.decode(bytes)),
-              );
-            } catch (_) {
-              return const Text('文件内容未通过校验，请重新打开。');
-            }
-          },
-        ),
-      );
-    },
-  ),
-);

@@ -4,13 +4,21 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:sqlite3/sqlite3.dart';
+import 'package:uuid/uuid.dart';
 import 'package:yaml/yaml.dart';
 
+import '../../core/partner/persona_keys.dart';
+import '../../partner/persona_prompt.dart';
 import '../../router/model_client.dart';
 import '../executors/work_tool_port.dart';
 import '../local_rpc.dart';
 import '../workspaces/workspace_root_registry.dart';
 import 'desktop_agent_tools.dart';
+import 'desktop_chat_service.dart';
+import 'desktop_office_sessions.dart';
+
+part 'desktop_lead_work.dart';
+part 'desktop_lead_review.dart';
 
 /// One stable identity per person. The project is a filter and an authorization
 /// boundary on each message, never a new lead or an implicit fallback.
@@ -23,6 +31,12 @@ final class DesktopLeadConversations {
     required this.assets,
     required this.preview,
     required this.paused,
+    this.sessions,
+    Stream<String>? threadChanges,
+    this.chatFor,
+    this.accountScope,
+    this.verifyTool,
+    this.profileFor,
   }) {
     db.execute("""
       CREATE TABLE IF NOT EXISTS lead_dialogue (
@@ -36,10 +50,44 @@ final class DesktopLeadConversations {
         seq INTEGER NOT NULL, name TEXT NOT NULL, digest TEXT NOT NULL, payload TEXT NOT NULL,
         PRIMARY KEY(seq,name)
       );
+      CREATE TABLE IF NOT EXISTS lead_actions (
+        seq INTEGER PRIMARY KEY, identity TEXT NOT NULL, intent TEXT NOT NULL,
+        ticket TEXT NOT NULL UNIQUE, thread TEXT, accepted INTEGER, persona TEXT,
+        report TEXT, message TEXT
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS lead_delegation ON lead_actions(thread)
+        WHERE intent='delegate';
+      CREATE UNIQUE INDEX IF NOT EXISTS lead_acceptance ON lead_actions(thread)
+        WHERE accepted IS NOT NULL;
+      CREATE TABLE IF NOT EXISTS lead_review (
+        seq INTEGER PRIMARY KEY, scope TEXT NOT NULL, partner TEXT NOT NULL,
+        reporting INTEGER NOT NULL, stage TEXT NOT NULL, instruction TEXT,
+        opinion TEXT
+      );
+      UPDATE lead_review SET stage='accepted' WHERE stage='reviewing'
+        AND seq IN (SELECT seq FROM lead_actions WHERE accepted IS NOT NULL);
+      UPDATE lead_review SET stage='manual', opinion='上次验收中断，请人工核实，不会自动重试。'
+        WHERE stage='reviewing';
+      UPDATE lead_review SET opinion='电脑已重启，请刷新确认原主控和授权。'
+        WHERE stage='waiting';
       UPDATE lead_dialogue SET state='unknown',revision=revision+1 WHERE state='running';
     """);
+    _changes = threadChanges?.listen(
+      _notifyReview,
+      onError: (Object _) => _fallBack(),
+      onDone: _fallBack,
+    );
   }
+  final _watches = <String, _ReviewWatch>{};
+  StreamSubscription<String>? _changes;
+  bool _fallback = false;
   final Database db;
+  final DesktopOfficeSessions? sessions;
+  final String Function()? accountScope;
+  final Future<void> Function(String id, int revision)? verifyTool;
+  final ({bool reportEnabled, String report}) Function(String mandate)?
+  profileFor;
+  final DesktopChatService? Function(String persona)? chatFor;
   final Future<RpcValues?> Function(String id, String root) person;
   final Future<DesktopWorkspaceGrantRecord> Function(String root) rootFor;
   final Future<RouterModelClient?> Function() client;
@@ -57,9 +105,14 @@ final class DesktopLeadConversations {
   bool get busy => _pending.isNotEmpty;
   Future<void> close() async {
     _closed = true;
+    for (final watch in _watches.values) {
+      watch.timer?.cancel();
+    }
+    _watches.clear();
     for (final c in _running.values) {
       c.cancel();
     }
+    await _changes?.cancel();
     await Future.wait(_pending.toList());
   }
 
@@ -104,6 +157,11 @@ final class DesktopLeadConversations {
     final last = rows.firstOrNull;
     final rev = last?['revision'] as int? ?? 0;
     if (action == 'leadRead') {
+      final raw = request['request'];
+      final cmd = raw == null ? null : _parseRequest(raw);
+      if (cmd?['intent'] == 'reply') {
+        return _readReply(cmd!, id, root, lead, verify, continued);
+      }
       final cursor = request['cursor'] ?? 0;
       if (cursor is! int || cursor < 0) throw LocalRpcError.invalidParams;
       final page = cursor == 0
@@ -113,13 +171,25 @@ final class DesktopLeadConversations {
               [...key, cursor],
             );
       final state = last?['state'] ?? 'answered';
+      final reviewer = _reviewRequest(cmd);
+      final cards = await _cards(page, root);
+      await verify();
+      if (_closed ||
+          await person(id, rootId) == null ||
+          (await rootFor(rootId)).identityDigest != root.identityDigest) {
+        throw LocalRpcError.denied;
+      }
+      if (reviewer != null && !paused() && state != 'running') {
+        _scheduleReview(cards, reviewer, id, root, continued);
+      }
       return {
         'id': id,
         'root': rootId,
         'title': lead['name'],
         'state': state,
         'revision': rev,
-        'canStop': state == 'running',
+        'canStop': state == 'running' && !_hasAction(last?['seq']),
+        'works': cards.values.toList(),
         'live': true,
         'before': page.length == 16 ? page.last['seq'] : 0,
         'lines': [
@@ -129,10 +199,17 @@ final class DesktopLeadConversations {
               {
                 'role': r['state'] == 'answered' ? 'assistant' : 'notice',
                 'text': r['answer'],
+                if (cards[r['seq']] case final RpcValues card)
+                  'workId': card['id'],
                 'attachments': jsonDecode(r['attachments'] as String),
               },
             if (r['state'] == 'unknown')
-              {'role': 'notice', 'text': '电脑重新启动，上次结果待核实。没有自动重发。'},
+              {
+                'role': 'notice',
+                'text': '电脑重新启动，上次结果待核实。没有自动重发。',
+                if (cards[r['seq']] case final RpcValues card)
+                  'workId': card['id'],
+              },
           ],
         ],
       };
@@ -160,6 +237,7 @@ final class DesktopLeadConversations {
     if (action == 'leadStop') {
       if (last == null ||
           last['state'] != 'running' ||
+          _hasAction(last['seq']) ||
           request['revision'] != rev) {
         throw LocalRpcError.conflict;
       }
@@ -175,6 +253,8 @@ final class DesktopLeadConversations {
         text.length > 8000) {
       throw LocalRpcError.invalidParams;
     }
+    final command = _command(request);
+    final scope = command == null ? null : _scope();
     final write = request['writable'] == true;
     final fingerprint = _fingerprint([
       ...key,
@@ -182,6 +262,14 @@ final class DesktopLeadConversations {
       text,
       request['revision'],
       write,
+      if (command != null) ...[
+        command,
+        scope,
+        request['provider'],
+        request['model'],
+        request['effort'],
+        request['option'],
+      ],
     ]);
     if (prior != null) {
       if (prior['fingerprint'] != fingerprint) throw LocalRpcError.conflict;
@@ -190,11 +278,44 @@ final class DesktopLeadConversations {
     if (request['revision'] != rev || last?['state'] == 'running' || paused()) {
       throw LocalRpcError.conflict;
     }
-    db.execute(
-      "INSERT INTO lead_dialogue(person,project,operation,fingerprint,question,state,revision) VALUES(?,?,?,?,?,'running',?)",
-      [...key, op, fingerprint, text, rev + 1],
-    );
-    final seq = db.lastInsertRowId;
+    final ticket = command == null ? null : const Uuid().v4();
+    db.execute('BEGIN IMMEDIATE');
+    final int seq;
+    try {
+      db.execute(
+        "INSERT INTO lead_dialogue(person,project,operation,fingerprint,question,state,revision) VALUES(?,?,?,?,?,'running',?)",
+        [...key, op, fingerprint, text, rev + 1],
+      );
+      seq = db.lastInsertRowId;
+      if (command != null) {
+        db.execute(
+          'INSERT INTO lead_actions(seq,identity,intent,ticket,thread) VALUES(?,?,?,?,?)',
+          [
+            seq,
+            root.identityDigest,
+            command['intent'],
+            ticket,
+            command['workId'],
+          ],
+        );
+        if (command['intent'] == 'delegate') {
+          db.execute(
+            'INSERT INTO lead_review(seq,scope,partner,reporting,stage) VALUES(?,?,?,?,?)',
+            [
+              seq,
+              scope,
+              command['personaId'],
+              _profile(lead).reportEnabled ? 1 : 0,
+              command['autoAccept'] == true ? 'waiting' : 'manual',
+            ],
+          );
+        }
+      }
+      db.execute('COMMIT');
+    } catch (_) {
+      db.execute('ROLLBACK');
+      rethrow;
+    }
     final stop = _running[seq] = ModelCancellation();
     Future<void> guard() async {
       if (_closed || stop.isCancelled || paused()) throw LocalRpcError.denied;
@@ -204,6 +325,7 @@ final class DesktopLeadConversations {
       if (_closed ||
           stop.isCancelled ||
           paused() ||
+          (scope != null && _scope() != scope) ||
           folder.identityDigest != root.identityDigest ||
           refreshed == null ||
           _fingerprint([refreshed]) != _fingerprint([lead])) {
@@ -212,11 +334,24 @@ final class DesktopLeadConversations {
     }
 
     late Future<void> task;
-    task = _answer(seq, root, lead, rows, text, guard, stop, write)
-        .whenComplete(() {
-          _running.remove(seq);
-          _pending.remove(task);
-        });
+    task =
+        (command == null
+                ? _answer(seq, root, lead, rows, text, guard, stop, write)
+                : _work(
+                    seq,
+                    root,
+                    lead,
+                    request,
+                    command,
+                    ticket!,
+                    continued,
+                    guard,
+                    stop,
+                  ))
+            .whenComplete(() {
+              if (identical(_running[seq], stop)) _running.remove(seq);
+              _pending.remove(task);
+            });
     _pending.add(task);
     return receipt;
   }

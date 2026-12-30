@@ -1,6 +1,37 @@
 part of 'desktop_companion_host.dart';
 
 extension DesktopPhoneConnection on DesktopCompanionHost {
+  Future<RpcValues> _phoneSummary(
+    LocalRpcIdentity caller,
+    RpcValues item,
+  ) async {
+    final id = item['workId'] as String;
+    final detail = await _runs.work.handle(caller, 'work.read', {'workId': id});
+    final link = await _assignment.describe(id);
+    if (link['version'] != item['version'] ||
+        detail['version'] != item['version']) {
+      throw LocalRpcError.conflict;
+    }
+    return {
+      ...item,
+      'shareTitle': _phoneTitle(detail),
+      'projectId': link['workspaceId'],
+      'projectName': link['workspaceName'],
+      'leadId': link['leadId'],
+      'leadName': link['leadName'],
+    };
+  }
+
+  String _phoneTitle(RpcValues current) {
+    final raw = current['text'] as String? ?? '';
+    final first = raw.split('\n').first.trim();
+    if (!raw.contains('\n') || first.length > 48) {
+      return '电脑交办';
+    }
+    return workDisplayLabel(first, max: 48) ?? '电脑交办';
+  }
+
+
   DesktopPhoneActions connectPhone(
     PartnerWorkPreview preview,
     LocalRpcIdentity identity,
@@ -74,6 +105,11 @@ extension DesktopPhoneConnection on DesktopCompanionHost {
         preview: preview,
         owner: identity,
         office: (params, recheck) => _storage.write(() async {
+          if (params['action'] == 'localDsh' ||
+              (params['action'] == 'configureTools' &&
+                  params['provider'] == 'dsh' && params.containsKey('enabled'))) {
+            throw LocalRpcError.forbidden;
+          }
           if (params['action'] == 'syncData') {
             // 全部本人授权、同一连接和安装身份。历史同步不进入模型或执行器。
             Future<void> check() async {
@@ -105,6 +141,27 @@ extension DesktopPhoneConnection on DesktopCompanionHost {
                   .single['revision']
                   .toString(),
             };
+          }
+          if (params['action'] == 'discussion') {
+            Future<void> guard() async {
+              if (inbox.closed ||
+                  !identical(_phone, inbox) ||
+                  identity.channel != _storage.channel) {
+                throw LocalRpcError.denied;
+              }
+              await PartnerDeviceExchange(preview).verifyOfficeGrant();
+            }
+
+            await recheck();
+            await guard();
+            final result = await _discussion.handle(
+              identity,
+              'discussion.groups',
+              {'request': params['request']},
+              guard: guard,
+            );
+            await guard();
+            return result;
           }
           if (params['action'] == 'flowSync') {
             await recheck();

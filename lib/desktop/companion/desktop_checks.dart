@@ -21,6 +21,10 @@ import '../local_rpc.dart';
 import '../storage_root.dart';
 import '../workspaces/workspace_root_registry.dart';
 import 'desktop_assignment.dart';
+import 'desktop_tool_policy.dart';
+
+import 'package:sqlite3/sqlite3.dart' show sqlite3;
+
 import 'desktop_check_grants.dart';
 import 'desktop_check_materials.dart';
 
@@ -45,6 +49,7 @@ final class DesktopChecks {
     required this.assignment,
     required String device,
     this.engine = const DesktopCheckEngine(),
+    this.requireTool,
   }) : _store = _CheckStore(leads.database, (
          account: leads.scope.account,
          persona: leads.scope.persona,
@@ -57,6 +62,23 @@ final class DesktopChecks {
   final DesktopWork work;
   final DesktopAssignment assignment;
   final DesktopCheckEngine engine;
+  final void Function(String root)? requireTool;
+  void _requireTool(String root) {
+    final check = requireTool;
+    if (check != null) {
+      check(root);
+      return;
+    }
+    final db = sqlite3.open(
+      storage.managedFile('workspaces', const ['office-sessions.sqlite']).path,
+    );
+    try {
+      DesktopToolPolicy(db).require('codex', root, writable: false);
+    } finally {
+      db.dispose();
+    }
+  }
+
   final _CheckStore _store;
   final PartnerLeadRegistry _roster;
   final String _vault;
@@ -205,6 +227,7 @@ final class DesktopChecks {
   Future<DesktopWorkspaceGrantRecord> _root(String id) async {
     final root = (await _roots())[id];
     if (root == null) throw const WorkToolFailure('这个目录已不可用。请在电脑工作区核对只读授权。');
+    _requireTool(root.rootId);
     return root;
   }
 
@@ -514,6 +537,7 @@ final class DesktopChecks {
         }
         await access?.call();
         if (!_available || work.pausedNewWork) throw LocalRpcError.denied;
+        await _root(spec['rootId'] as String);
         await _store.accept(source, op, fingerprint, spec, turn, text);
         return _store.receipt(op);
       }),

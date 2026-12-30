@@ -28,7 +28,7 @@ abstract final class PartnerNavigation {
     wire: 'conversation',
     icon: AppIcons.navConversation,
     selectedIcon: AppIcons.navConversationBold,
-    label: '伙伴',
+    label: '会话',
   );
   static const records = AppNavItem(
     wire: 'records',

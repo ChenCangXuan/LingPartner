@@ -10,6 +10,8 @@ import 'package:flutter/material.dart';
 
 import 'package:dshpartner/widgets/common/partner_directory.dart';
 
+import '../../features/remote_workbench/session_directory_actions.dart';
+import '../../widgets/common/partner_surface.dart';
 import '../../core/partner/partner_copy.dart';
 import '../../widgets/common/companion_portrait.dart';
 import '../../app/settings/pages/partner_link_page.dart';
@@ -55,6 +57,7 @@ class PartnerChatTopBar extends StatefulWidget {
     required this.currentDraft,
     required this.onOpenSessions,
     this.showHistory = true,
+    this.onReturnToPartner,
     required this.onTapRemote,
     this.badgeStatus,
     required this.onSeatTap,
@@ -76,6 +79,7 @@ class PartnerChatTopBar extends StatefulWidget {
   final String Function() currentDraft;
   final VoidCallback onOpenSessions;
   final bool showHistory;
+  final VoidCallback? onReturnToPartner;
 
   /// 轻点左侧远控圆石钮：回传按钮屏幕矩形。
   final ValueChanged<Rect> onTapRemote;
@@ -236,50 +240,49 @@ class _PartnerChatTopBarState extends State<PartnerChatTopBar> {
               ? _buildLeftRemoteButton(context)
               : PartnerDirectoryButton(
                   directory: (close) => PartnerDirectory(
-                    title: '伙伴',
+                    title: '会话',
                     onClose: close,
-                    content: PartnerOfficeDirectory(
+                    items: const [],
+                    searchableContent: (query) => PartnerOfficeDirectory(
                       pageContext: context,
                       close: close,
+                      hub: true,
+                      query: query,
+                      actions: SessionDirectoryActions.maybeOf(context),
                       onPair: () => openPartnerLinkPage(context),
                     ),
-                    items: [
-                      DirectoryAction(
-                        '新建交办',
-                        AppIcons.add,
-                        () => openComputerWork(context, create: true),
-                      ),
-                      DirectoryAction(
-                        PartnerCopy.name,
-                        AppIcons.navConversation,
-                        () {},
+                    more: AppOverflowMenu(
+                      tooltip: '会话更多',
+                      items: [
+                        for (final item in _directoryMenu(context))
+                          AppOverflowMenuItem(
+                            icon: item.icon,
+                            label: item.label,
+                            onTap: () {
+                              close();
+                              item.onTap();
+                            },
+                          ),
+                      ],
+                    ),
+                    footer: Material(
+                      color: context.tokenColors.surfaceCard,
+                      borderRadius: BorderRadius.circular(context.shape.button),
+                      child: PartnerActionRow(
+                        title: PartnerCopy.name,
+                        subtitle: '我的伙伴',
                         leading: CompanionPortrait(
                           size: AppSpacing.xl,
                           path: widget.seatVm.loadedPack?.avatarPath,
                           viewport:
                               widget.seatVm.loadedPack?.manifest.seatViewport,
                         ),
-                        selected: true,
+                        onTap: () {
+                          close();
+                          widget.onReturnToPartner?.call();
+                        },
                       ),
-                      DirectoryAction(
-                        '查往来',
-                        AppIcons.history,
-                        widget.onOpenSessions,
-                        group: '对话',
-                      ),
-                      DirectoryAction(
-                        '交办的事',
-                        AppIcons.layers,
-                        () => openComputerWork(context),
-                        group: '对话',
-                      ),
-                      DirectoryAction(
-                        '电脑与配对',
-                        AppIcons.remoteHost,
-                        () => openPartnerLinkPage(context),
-                        group: '设备',
-                      ),
-                    ],
+                    ),
                   ),
                 ),
         ),
@@ -323,6 +326,38 @@ class _PartnerChatTopBarState extends State<PartnerChatTopBar> {
       ],
     );
   }
+
+  List<AppOverflowMenuItem> _directoryMenu(BuildContext context) => [
+    AppOverflowMenuItem(
+      icon: AppIcons.add,
+      label: '新建交办',
+      onTap: () => openComputerWork(context, create: true),
+    ),
+    AppOverflowMenuItem(
+      icon: AppIcons.layers,
+      label: '交办的事',
+      onTap: () => openComputerWork(context),
+    ),
+    if (widget.showHistory)
+      AppOverflowMenuItem(
+        icon: AppIcons.history,
+        label: '查往来',
+        onTap: widget.onOpenSessions,
+      ),
+    AppOverflowMenuItem(
+      icon: AppIcons.remoteHost,
+      label: '电脑与配对',
+      onTap: () => openPartnerLinkPage(context),
+    ),
+    AppOverflowMenuItem(
+      icon: AppIcons.toolbox,
+      label: '管理工具',
+      onTap:
+          SessionDirectoryActions.maybeOf(context)?.manageTools ??
+          () =>
+              openPhoneOfficeTools(context, () => openPartnerLinkPage(context)),
+    ),
+  ];
 
   void _showRemoteCapsuleMenu(Rect anchor) {
     if (!mounted) return;

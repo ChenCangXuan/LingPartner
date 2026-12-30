@@ -18,6 +18,9 @@ import '../widgets/common/app_input.dart';
 import '../widgets/common/app_segmented_control.dart';
 import 'desktop_detail_frame.dart';
 import 'desktop_lead_registry.dart';
+import 'companion/desktop_model.dart';
+import 'windows_launch.dart' show desktopChannel;
+import '../features/leads/application/lead_profile_generator.dart';
 import 'desktop_panes.dart';
 import 'desktop_workspace_labels.dart';
 
@@ -195,6 +198,11 @@ class _DesktopLeadsPageState extends State<DesktopLeadsPage>
             modelTarget: target,
             onModelClosed: _refreshModel,
             desktop: true,
+            generate: (description) async => generateLeadProfile(
+              description: description,
+              client: await DesktopModelAccess.forChannel(desktopChannel)
+                  .client(),
+            ),
             existingLeads: _leads,
             nextInt: _nextInt,
           ),

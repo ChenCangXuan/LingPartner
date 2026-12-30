@@ -2,7 +2,7 @@ name: dshpartner
 description: "伙伴主导的 Personal Agent：伙伴壳与 DSH 技能运行时。"
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
-version: 2.33.2+142
+version: 2.33.3+143
 environment:
   sdk: ^3.13.5
 
@@ -109,6 +109,9 @@ flutter:
     - assets/pets/_placeholder/event/
 
   fonts:
+    - family: PartnerSymbols
+      fonts:
+        - asset: assets/fonts/PartnerSymbols.ttf
     - family: Google Sans
       fonts:
         - asset: assets/fonts/GoogleSans-Regular.subset.ttf

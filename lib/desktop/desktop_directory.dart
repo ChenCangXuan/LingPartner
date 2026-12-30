@@ -9,7 +9,10 @@ import '../core/theme/app_icons.dart';
 import '../core/theme/app_spacing.dart';
 import '../features/leads/domain/lead_models.dart';
 import '../features/remote_workbench/partner_office.dart';
-import '../features/leads/presentation/lead_avatar.dart';
+import '../features/remote_workbench/personal_work_directory.dart';
+import '../features/remote_workbench/session_directory_actions.dart';
+import '../widgets/common/app_overflow_menu.dart';
+import '../widgets/common/partner_brand_mark.dart';
 import '../widgets/common/partner_surface.dart';
 import 'desktop_dialog_fields.dart';
 import '../widgets/common/app_button.dart';
@@ -30,8 +33,20 @@ class DesktopDirectory extends StatefulWidget {
     required this.onWorkspaces,
     required this.onWork,
     this.onDay,
+    this.partnerName,
+    this.avatar,
+    this.onPartner,
+    this.close,
+    this.openPage,
+    this.onTools,
+    this.actions,
   });
   final bool search;
+  final String? partnerName;
+  final Widget? avatar;
+  final VoidCallback? onPartner, close, onTools;
+  final Future<void> Function(Widget page)? openPage;
+  final SessionDirectoryActions? actions;
   final VoidCallback? onDay;
   final DesktopNotesConnection? connection;
   final ValueChanged<String?> onLeads;
@@ -50,7 +65,7 @@ class _DesktopDirectoryState extends State<DesktopDirectory> {
     _leads = c == null
         ? Future.value(const [])
         : DesktopLeadRegistry(c.request).listLeads(_scope);
-    _work = c == null
+    _work = c == null || !widget.search
         ? Future.value(const [])
         : c
               .request('work.read', const {'limit': 200})
@@ -68,7 +83,10 @@ class _DesktopDirectoryState extends State<DesktopDirectory> {
   @override
   void didUpdateWidget(DesktopDirectory oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.connection != oldWidget.connection) _load();
+    if (widget.connection != oldWidget.connection ||
+        widget.search != oldWidget.search) {
+      _load();
+    }
   }
 
   @override
@@ -91,113 +109,143 @@ class _DesktopDirectoryState extends State<DesktopDirectory> {
       );
     }
     final c = context.tokenColors;
+    final portrait = widget.avatar;
+    final name = widget.partnerName?.trim();
+    final tools = widget.actions?.manageTools ?? widget.onTools;
     return Material(
       color: c.surfaceBase,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                AppSpacing.md,
-                AppSpacing.md,
-                AppSpacing.xl,
-              ),
-              children: [
-                if (widget.onDay != null)
-                  PartnerActionRow(
-                    title: '近三日安排',
-                    icon: AppIcons.calendarDays,
-                    onTap: widget.onDay,
-                  ),
-                PartnerActionRow(
-                  title: '交办的事',
-                  icon: AppIcons.layers,
-                  onTap: () => widget.onWork(null),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(
+                  left: AppSpacing.sm,
+                  top: AppSpacing.sm,
                 ),
-                FutureBuilder<List<RpcValues>>(
-                  future: _work,
-                  builder: (context, snap) {
-                    final all = (snap.data ?? const <RpcValues>[])
-                        .where(
-                          (x) =>
-                              x['group'] != 'history' &&
-                              x['workId'] is String &&
-                              x['title'] is String,
-                        )
-                        .toList();
-                    final items = [
-                      ...all.where((x) => x['group'] == 'decisions'),
-                      ...all.where((x) => x['group'] != 'decisions'),
-                    ];
-                    return Column(
-                      children: [
-                        for (final row in items.take(4))
-                          PartnerActionRow(
-                            title: row['title'] as String,
-                            subtitle: row['group'] == 'decisions'
-                                ? '等我决定'
-                                : null,
-                            icon: AppIcons.fileText,
-                            onTap: () => widget.onWork(row['workId'] as String),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '会话',
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    AppOverflowMenu(
+                      tooltip: '会话更多',
+                      items: [
+                        if (widget.onDay case final day?)
+                          AppOverflowMenuItem(label: '近三日安排', onTap: day),
+                        AppOverflowMenuItem(
+                          label: '交办的事',
+                          onTap: () => widget.onWork(null),
+                        ),
+                        AppOverflowMenuItem(
+                          label: '管理工作区',
+                          onTap: widget.onWorkspaces,
+                          trailing: const Icon(
+                            AppIcons.folder,
+                            key: ValueKey('desktop.workspaces.open'),
+                            size: AppIconSize.md,
+                          ),
+                        ),
+                        AppOverflowMenuItem(
+                          label: '管理负责人',
+                          onTap: () => widget.onLeads(null),
+                          trailing: const Icon(
+                            AppIcons.users,
+                            key: ValueKey('desktop.leads.open'),
+                            size: AppIconSize.md,
+                          ),
+                        ),
+                        if (tools != null)
+                          AppOverflowMenuItem(
+                            label: '管理工具',
+                            onTap: () {
+                              widget.close?.call();
+                              tools();
+                            },
                           ),
                       ],
-                    );
-                  },
+                    ),
+                  ],
                 ),
-                PartnerSection(
-                  title: '一起办事',
-                  child: Column(
-                    children: [
-                      PartnerActionRow(
-                        key: const ValueKey<String>('desktop.leads.open'),
-                        title: '负责人',
-                        icon: AppIcons.users,
-                        onTap: () => widget.onLeads(null),
-                      ),
+              ),
+              Expanded(
+                child: ListView(
+                  padding: EdgeInsets.zero,
+                  children: [
+                    if (widget.connection case final connection?)
                       FutureBuilder<List<Lead>>(
+                        key: ObjectKey(connection),
                         future: _leads,
-                        builder: (context, snap) {
-                          final items = (snap.data ?? const <Lead>[]).where(
-                            (x) => !x.isRetired,
-                          );
-                          return Column(
-                            children: [
-                              for (final lead in items.take(4))
-                                PartnerActionRow(
-                                  title: lead.name,
-                                  subtitle: lead.mandate,
-                                  leading: LeadAvatar(
-                                    paletteKey: lead.avatarKey,
-                                    size: LeadAvatar.signatureSize,
-                                  ),
-                                  onTap: () => widget.onLeads(lead.id),
-                                ),
-                            ],
-                          );
-                        },
-                      ),
-                      if (widget.connection case final connection?)
-                        PartnerOfficeDirectory(
-                          pageContext: context,
-                          request: (params) =>
-                              connection.request('office.request', params),
-                          onLead: widget.onLeads,
+                        builder: (context, snapshot) => Column(
+                          children: [
+                            PartnerOfficeDirectory(
+                              pageContext: context,
+                              hub: true,
+                              openPage: widget.openPage,
+                              close: widget.close,
+                              actions: widget.actions,
+                              desktopCall: connection.request,
+                              request: (params) =>
+                                  connection.request('office.request', params),
+                              onLead: widget.onLeads,
+                              people: [
+                                for (final lead
+                                    in snapshot.data ?? const <Lead>[])
+                                  if (!lead.isRetired)
+                                    PersonalWorkspaceLead(
+                                      id: lead.id,
+                                      name: lead.name,
+                                      paletteKey: lead.avatarKey,
+                                      mandate: lead.mandate,
+                                    ),
+                              ],
+                            ),
+                            if (snapshot.hasError)
+                              PartnerActionRow(
+                                title: '未能加载负责人名册',
+                                subtitle: '点击重试',
+                                icon: AppIcons.users,
+                                onTap: () => setState(_load),
+                              ),
+                          ],
                         ),
+                      )
+                    else
                       PartnerActionRow(
-                        key: const ValueKey<String>('desktop.workspaces.open'),
-                        title: '管理工作区',
+                        title: '工作区',
+                        subtitle: '打开工作区，检查本机连接',
                         icon: AppIcons.folder,
                         onTap: widget.onWorkspaces,
                       ),
-                    ],
-                  ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+              const Divider(height: AppSpacing.hairline),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+                child: PartnerActionRow(
+                  title: name == null || name.isEmpty ? '灵伙伴' : name,
+                  subtitle: '我的伙伴',
+                  leading: portrait == null
+                      ? PartnerBrandMark(filled: true, color: c.textPrimary)
+                      : ClipOval(
+                          child: SizedBox.square(
+                            dimension: AppSpacing.xl,
+                            child: portrait,
+                          ),
+                        ),
+                  onTap: widget.onPartner,
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

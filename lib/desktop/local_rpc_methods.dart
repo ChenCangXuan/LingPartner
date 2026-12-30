@@ -67,6 +67,7 @@ const _rules = {
   'dialogue.send': _Rule({..._write, 'leadId', 'text'}, {'workId'}),
   'collaboration.watch': _Rule({'cursor'}, {'limit'}),
   'collaboration.reply': _Rule({..._write, 'collaborationId', 'text'}),
+  'discussion.groups': _Rule({'request'}),
   'discussion.read': _Rule({'workId'}, {'cursor', 'limit'}),
   'discussion.send': _Rule({
     ..._write,
@@ -222,6 +223,7 @@ const _actions = {
     'leadRead',
     'leadSend',
     'leadStop',
+    'dshMapping',
     'leadReceipt',
     'flowStatus',
     'flowQueue',
@@ -265,5 +267,6 @@ const _actions = {
 
 /// 调用前已校验方法和参数。办公请求还需在存储会话内执行。
 bool requiresRpcWrite(String method) =>
+    method == 'discussion.groups' ||
     method == 'office.request' ||
     _rules[method]!.required.contains('operationId');

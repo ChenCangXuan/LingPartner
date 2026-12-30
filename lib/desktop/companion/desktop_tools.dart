@@ -233,13 +233,22 @@ class DesktopTools {
               revision: detail['rev'] as int,
             )
           : null;
-      choice = await pick(
-        context,
-        detail,
-        remoteReady: remoteReady,
-        previous: previous,
-        practices: practices,
-      );
+      choice = pick == requestDesktopTool
+          ? await requestDesktopTool(
+              context,
+              detail,
+              request: request,
+              remoteReady: remoteReady,
+              previous: previous,
+              practices: practices,
+            )
+          : await pick(
+              context,
+              detail,
+              remoteReady: remoteReady,
+              previous: previous,
+              practices: practices,
+            );
       if (choice == null || _closed || !context.mounted) return null;
       final selected = choice;
       bool granted = true;

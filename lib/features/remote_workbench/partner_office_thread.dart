@@ -37,10 +37,19 @@ class _ThreadState extends State<_OfficeThread> {
       'id': lead.id,
       'root': widget.root['rootId'],
       'identity': widget.root['identityDigest'],
-      if (params['action'] == 'send') 'writable': _write,
+      if (params['action'] == 'send') 'writable': params['writable'] ?? _write,
+      if (params['action'] == 'read' &&
+          !params.containsKey('cursor') &&
+          !params.containsKey('request'))
+        'request': jsonEncode({
+          'intent': 'review',
+          'personaId': activeCompanionNotifier.value.activePersonaKey,
+        }),
     }..remove('external');
   }
 
+  void _actionError(String text) => setState(() => _error = text);
+  final _works = <String, OfficeData>{};
   final _input = TextEditingController();
   final _focus = FocusNode();
   final _scroll = ScrollController();
@@ -48,6 +57,7 @@ class _ThreadState extends State<_OfficeThread> {
   String? _operation, _error;
   bool _reading = false, _busy = false, _write = false;
   bool _cached = false;
+  bool _pendingMessage = false;
   Future<void> _restore(PartnerWorkPreview preview, String id) async {
     try {
       final root = widget.root['rootId'] as String;
@@ -86,7 +96,79 @@ class _ThreadState extends State<_OfficeThread> {
 
   Timer? _timer;
   String? _model, _effort;
-  String _provider = 'codex';
+  String? _provider;
+  OfficeToolCatalog? _catalog;
+  bool _loadingTools = false;
+  String? _toolNotice;
+  OfficeTool? get _tool => _catalog?.find(_provider);
+  bool get _readyToStart => !_loadingTools && _tool?.canStart(_write) == true;
+
+  void _selectTool(String? id) {
+    _provider = id;
+    _model = null;
+    _effort = null;
+    _write = false;
+    _toolNotice = null;
+    _error = null;
+  }
+
+  Future<void> _loadTools({bool first = false}) async {
+    if (_loadingTools) return;
+    setState(() {
+      _loadingTools = true;
+      _toolNotice = null;
+    });
+    try {
+      final catalog = await OfficeToolCatalog.load(
+        widget.request,
+        root: widget.root['rootId'] as String,
+      );
+      if (!mounted) return;
+      setState(() {
+        final previous = _tool;
+        _catalog = catalog;
+        if (first && _provider == null && _input.text.isEmpty) {
+          _selectTool(catalog.initial);
+        } else if (_provider != null && _tool?.selectable != true) {
+          final label = officeProviderLabel(_provider);
+          _selectTool(null);
+          _toolNotice = '$label 当前不可用，草稿已保留。请重新选择执行工具。';
+        } else if (_provider != null &&
+            (previous == null ||
+                !_tool!.retainsSelection(previous) ||
+                _write && _tool?.data['writable'] == false)) {
+          _selectTool(null);
+          _toolNotice = '工具或授权已变化。请核对后再发送。';
+        }
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _catalog = null;
+          _toolNotice = '没有取得执行工具列表，请核对电脑的连接和版本。';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _loadingTools = false);
+    }
+  }
+
+  Future<void> _manageTools() async {
+    if (_loadingTools || _busy || _operation != null) return;
+    await showOfficeToolManager(
+      context,
+      request: widget.request,
+      root: widget.root['rootId'] as String,
+    );
+    if (mounted) await _loadTools(first: _provider == null);
+  }
+
+  String get _scopeLabel => switch (_provider) {
+    'agy' => _write ? '使用电脑账号权限' : '待确认账号权限',
+    'dsh' => _tool?.localDsh == true || _write ? '由 DSH 审批' : '待确认工作区',
+    _ => _write ? '可修改工作区' : '只读',
+  };
+
   List<OfficeData> _earlier = [];
   int? _before;
 
@@ -98,6 +180,8 @@ class _ThreadState extends State<_OfficeThread> {
         unawaited(_restore(preview, _id!));
       }
       unawaited(_read());
+    } else {
+      unawaited(_loadTools(first: true));
     }
   }
 
@@ -149,6 +233,11 @@ class _ThreadState extends State<_OfficeThread> {
           !history &&
           (!_scroll.hasClients || _scroll.position.extentAfter < 72);
       setState(() {
+        if (!history && next['before'] != _row?['before']) _works.clear();
+        for (final work
+            in (next['works'] as List? ?? const []).whereType<OfficeData>()) {
+          if (work['id'] case final String id) _works[id] = work;
+        }
         if (history) {
           _earlier = [
             ...(next['lines'] as List).cast<OfficeData>(),
@@ -181,13 +270,28 @@ class _ThreadState extends State<_OfficeThread> {
           }
         });
       }
+      final watchWork = _works.values.any(
+        (w) =>
+            w['live'] == true &&
+            w['accepted'] != true &&
+            (const {
+                  'running',
+                  'starting',
+                  'submitted',
+                  'sending',
+                  'waiting',
+                }.contains(w['state']) ||
+                const {'waiting', 'reviewing'}.contains(w['reviewState'])),
+      );
       if (next['live'] == true &&
-          const {
-            'starting',
-            'running',
-            'sending',
-            'waiting',
-          }.contains(next['state'])) {
+          (watchWork ||
+              const {
+                'starting',
+                'submitted',
+                'running',
+                'sending',
+                'waiting',
+              }.contains(next['state']))) {
         _timer = Timer(const Duration(seconds: 2), () {
           if (mounted && !_busy) {
             unawaited(_read());
@@ -203,11 +307,18 @@ class _ThreadState extends State<_OfficeThread> {
     }
   }
 
-  Future<void> _act(String action, {OfficeData? answer}) async {
-    if (_busy || _cached) {
+  Future<void> _act(
+    String action, {
+    OfficeData? answer,
+    bool clearInput = true,
+  }) async {
+    if (_busy || _cached || (action == 'start' && !_readyToStart)) {
       return;
     }
     final operation = _operation ?? const Uuid().v4();
+    if (_operation == null) {
+      _pendingMessage = clearInput && (action == 'start' || action == 'send');
+    }
     final command = _operation == null
         ? {
             'action': action,
@@ -215,9 +326,11 @@ class _ThreadState extends State<_OfficeThread> {
             if (_id == null) ...{
               'root': widget.root['rootId'],
               'identity': widget.root['identityDigest'],
-              'writable': _write,
+              'writable': _tool?.localDsh == true || _write,
               'provider': _provider,
-              if (_provider == 'agy') 'option': widget.root['agy'],
+              'option':
+                  ?(_tool?.data['option'] ??
+                  (_provider == 'agy' ? widget.root['agy'] : null)),
               'model': ?_model,
               'effort': ?_effort,
             } else ...{
@@ -239,6 +352,7 @@ class _ThreadState extends State<_OfficeThread> {
         return;
       }
       if (result['state'] == 'absent') {
+        _operation = operation;
         _error = '电脑还没有这笔记录。请稍后再次核实。';
         return;
       }
@@ -247,12 +361,14 @@ class _ThreadState extends State<_OfficeThread> {
         _error = result['notice'] as String?;
         return;
       }
-      if (result['id'] is! String || result['operation'] != operation) {
+      if (result['id'] is! String ||
+          result['operation'] != operation ||
+          _id != null && _id != result['id']) {
+        _operation = operation;
         throw const OfficeProblem('未取得本次操作的回执。');
       }
       _id = result['id'] as String;
-      if (result['state'] == 'accepted' &&
-          (action == 'send' || action == 'start')) {
+      if (result['state'] == 'accepted' && _pendingMessage) {
         _input.clear();
         if (widget.lead != null) _write = false;
       }
@@ -322,391 +438,21 @@ class _ThreadState extends State<_OfficeThread> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final row = _row;
-    final newThread = _id == null;
-    final lead = widget.lead;
-    final status = _cached
-        ? (_error == null ? '上次内容 · 正在更新' : '上次内容 · 只读')
-        : switch (row?['state']) {
-            'starting' || 'sending' => '正在提交',
-            'running' => '正在执行',
-            'waiting' => '等你决定',
-            'answered' => lead == null ? '工具已回复' : '可以继续对话',
-            'stopped' => '已停止',
-            'failed' => '执行失败',
-            _ => '结果待核实',
-          };
-    final canSend =
-        !_busy &&
-        _operation == null &&
-        (newThread && (_provider != 'agy' || _write) ||
-            row?['live'] == true &&
-                (const {'answered', 'failed'}.contains(row?['state']) ||
-                    (lead != null &&
-                        const {'stopped', 'unknown'}.contains(row?['state']))));
-    final running =
-        !_cached && row?['state'] == 'running' && _operation == null;
-    void showFiles() => Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => PartnerOfficeFolderPicker(
-          request: widget.request,
-          root: widget.root,
-        ),
+  Future<void> _openExecution({String? id}) async {
+    await _pushOfficePage(
+      Navigator.of(context),
+      _OfficeThread(
+        request: widget.request,
+        root: widget.root,
+        id: id,
+        preview: widget.preview,
       ),
     );
-    final color = context.tokenColors;
-    final type = Theme.of(context).textTheme;
-    return PrimaryPageScaffold(
-      title: lead == null
-          ? (newThread ? '新建会话' : row?['title'] as String? ?? '工作会话')
-          : null,
-      titleWidget: lead == null
-          ? null
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                LeadAvatar(
-                  paletteKey: lead.paletteKey,
-                  size: LeadAvatar.listSize,
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Flexible(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        lead.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: type.titleMedium,
-                      ),
-                      Text(
-                        '${widget.root['name']}${row == null || row['state'] == 'answered' ? '' : ' · $status'}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: type.bodySmall?.copyWith(
-                          color: color.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-      showBack: true,
-      contentPadding: PageInset.pageMargin,
-      menuItems: [
-        if (lead != null && widget.onProfile != null)
-          AppOverflowMenuItem(
-            icon: AppIcons.users,
-            label: '负责人资料',
-            onTap: () => widget.onProfile!(lead.id),
-          ),
-        if (!newThread)
-          AppOverflowMenuItem(
-            icon: AppIcons.refresh,
-            label: '刷新会话',
-            onTap: _read,
-          ),
-        AppOverflowMenuItem(
-          icon: AppIcons.folder,
-          label: '工作区文件',
-          onTap: showFiles,
-        ),
-      ],
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (widget.preview case final work?)
-            ConnectedComputerLine(preview: work),
-          if (_busy || _reading && row == null) const LinearProgressIndicator(),
-          Expanded(
-            child: ListView(
-              controller: _scroll,
-              children: [
-                if (newThread) ...[
-                  const SizedBox(height: AppSpacing.lg),
-                  PartnerSection(
-                    title: '工作区',
-                    child: PartnerActionRow(
-                      title: widget.root['name'] as String,
-                      icon: AppIcons.folder,
-                      subtitle: widget.root['path'] as String?,
-                    ),
-                  ),
-                  PartnerSection(
-                    title: '执行工具',
-                    child: Column(
-                      children: [
-                        if (widget.root['agy'] != null)
-                          AppChoiceField<String>(
-                            label: '电脑上的工具',
-                            value: _provider,
-                            options: const {
-                              'codex': 'Codex',
-                              'agy': 'Antigravity',
-                            },
-                            onChanged: _busy
-                                ? null
-                                : (tool) => setState(() {
-                                    _provider = tool;
-                                    _model = null;
-                                    _effort = null;
-                                    _write = false;
-                                  }),
-                          ),
-                        if (_provider == 'agy')
-                          PartnerActionRow(
-                            title: '使用电脑上的账号权限',
-                            subtitle: '使用 Antigravity 当前模型，权限范围可能超出本文件夹。需要批准的操作会在对话里询问。',
-                            trailing: Switch.adaptive(
-                              value: _write,
-                              onChanged: _busy
-                                  ? null
-                                  : (v) => setState(() => _write = v),
-                            ),
-                          )
-                        else ...[
-                          PartnerActionRow(
-                            title: widget.root['agy'] != null
-                                ? '模型与思考强度'
-                                : 'Codex',
-                            icon: AppIcons.terminal,
-                            subtitle: _model == null
-                                ? '使用工具当前配置'
-                                : '$_model · $_effort',
-                            onTap: _busy || _write ? null : _choose,
-                          ),
-                          PartnerActionRow(
-                            title: '允许修改工作区文件',
-                            subtitle:
-                                widget.root['writeReason'] as String? ??
-                                (_model != null
-                                    ? '所选模型仅支持独立只读检查'
-                                    : _write
-                                    ? '仅限所选文件夹'
-                                    : '本次只读'),
-                            trailing: Switch.adaptive(
-                              value: _write,
-                              onChanged:
-                                  _model != null ||
-                                      widget.root['writable'] == false ||
-                                      _busy
-                                  ? null
-                                  : (v) => setState(() => _write = v),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ] else if (row != null) ...[
-                  if (lead == null)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: AppSpacing.md,
-                      ),
-                      child: Text(
-                        '${widget.root['name']}  ·  ${_toolLabel(row['provider']) ?? '工具待确认'}  ·  $status',
-                        style: type.bodySmall?.copyWith(
-                          color: color.textSecondary,
-                        ),
-                      ),
-                    ),
-                  if (row['notice'] case final String note) Text(note),
-                  if (row['live'] != true && row['external'] != null)
-                    PartnerActionRow(
-                      title: row['model'] == null ? '重新连接原会话' : '请在原工具中继续',
-                      icon: AppIcons.refresh,
-                      subtitle: row['model'] == null
-                          ? '先核对历史消息。不会重新发送上次的内容。'
-                          : '指定的模型和思考强度暂时无法在这里恢复。',
-                      onTap: _busy || _operation != null || row['model'] != null
-                          ? null
-                          : () => _act('resume'),
-                    ),
-                  if ((_before ?? 0) > 0)
-                    AppButton(
-                      label: '查看早先消息',
-                      variant: AppButtonVariant.text,
-                      onPressed: () => _read(history: true),
-                    ),
-                  for (final line in [
-                    ..._earlier,
-                    ...(row['lines'] as List).cast<OfficeData>(),
-                  ]) ...[
-                    _OfficeLine(line),
-                    if (line['attachments'] case final List files)
-                      PartnerFileCards(
-                        files: [
-                          for (final file in files.cast<OfficeData>())
-                            PartnerFileRevision(
-                              name: file['name'] as String,
-                              digest: file['digest'] as String,
-                              size: file['size'] as int?,
-                              load: () async {
-                                final data = await _call(
-                                  widget.request,
-                                  _command({
-                                    'action': 'preview',
-                                    'id': _id,
-                                    'root': widget.root['rootId'],
-                                    'identity': widget.root['identityDigest'],
-                                    'name': file['name'],
-                                    'digest': file['digest'],
-                                  }),
-                                );
-                                if (data['digest'] != file['digest']) {
-                                  throw const FormatException();
-                                }
-                                return base64Decode(data['data'] as String);
-                              },
-                            ),
-                        ],
-                      ),
-                  ],
-                  for (final q
-                      in (row['questions'] as List? ?? const [])
-                          .whereType<OfficeData>())
-                    PartnerSection(
-                      title: q['kind'] == 'permission' ? '执行审批' : '需要补充',
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(q['title'] as String, style: type.titleMedium),
-                          Text(q['description'] as String),
-                          for (final o
-                              in (q['options'] as List).cast<OfficeData>())
-                            PartnerActionRow(
-                              title: o['label'] as String,
-                              onTap: _busy
-                                  ? null
-                                  : () => _act(
-                                      'answer',
-                                      answer: {
-                                        'request': q['id'],
-                                        'kind': q['kind'],
-                                        'option': o['id'],
-                                      },
-                                    ),
-                            ),
-                          if (q['acceptsText'] == true)
-                            AppInput(
-                              hint: '回复这条问题',
-                              onSubmitted: (value) => _act(
-                                'answer',
-                                answer: {
-                                  'request': q['id'],
-                                  'kind': q['kind'],
-                                  'text': value,
-                                },
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                ],
-              ],
-            ),
-          ),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.all(AppSpacing.sm),
-              child: Text(
-                _error!,
-                style: type.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.error,
-                ),
-              ),
-            ),
-          if (_operation != null)
-            AppButton(
-              label: '查结果',
-              onPressed: _busy ? null : () => _act('receipt'),
-            ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-            child: ValueListenableBuilder<TextEditingValue>(
-              valueListenable: _input,
-              builder: (_, value, _) {
-                final ready = canSend && value.text.trim().isNotEmpty;
-                return AppChatComposerField(
-                  controller: _input,
-                  actionRowContent: lead == null
-                      ? null
-                      : Align(
-                          alignment: Alignment.centerLeft,
-                          child: AppButton(
-                            label: _write ? '这次可改写工作区文件' : '这次仅查看文件',
-                            icon: _write ? AppIcons.editSquare : AppIcons.lock,
-                            variant: AppButtonVariant.neutralText,
-                            size: AppButtonSize.small,
-                            onPressed: _busy || _operation != null || running
-                                ? null
-                                : () => setState(() => _write = !_write),
-                          ),
-                        ),
-                  focusNode: _focus,
-                  hintText: newThread ? '说明这次要做的事' : '说点什么',
-                  hasInput: ready,
-                  multiline: value.text.contains('\n'),
-                  isProcessing: running || _busy,
-                  enabled: !_busy && _operation == null,
-                  onSend: () {
-                    if (ready) {
-                      unawaited(_act(newThread ? 'start' : 'send'));
-                    }
-                  },
-                  onStop: !_busy && running && row?['canStop'] == true
-                      ? () => _act('stop')
-                      : null,
-                  tooltipAttach: '工作区文件',
-                  attachIcon: AppIcons.folder,
-                  onAttach: showFiles,
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
+    if (mounted && id != null) await _read();
   }
-}
 
-class _OfficeLine extends StatelessWidget {
-  const _OfficeLine(this.data);
-  final OfficeData data;
+  void _updateView(VoidCallback change) => setState(change);
+
   @override
-  Widget build(BuildContext context) {
-    final mine = data['role'] == 'user';
-    final tool = data['role'] == 'tool' || data['role'] == 'notice';
-    if (tool) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-        child: SelectableText(
-          data['text'] as String,
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-      child: LayoutBuilder(
-        builder: (context, size) => PartnerMessageBubble(
-          message: PartnerMessage(
-            text: data['text'] as String,
-            fromPartner: !mine,
-          ),
-          screenWidth: size.maxWidth,
-          loadedPack: null,
-          labels: null,
-          onConfirmCard: (_) {},
-          onCancelCard: (_) {},
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => _buildThread(context);
 }

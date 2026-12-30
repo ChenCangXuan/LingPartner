@@ -66,13 +66,16 @@ class PartnerDirectory extends StatefulWidget {
     this.onClose,
     this.footer,
     this.content,
+    this.searchableContent,
+    this.more,
     this.groupActions = const <String, Widget>{},
   });
   final String title;
   final List<DirectoryAction> items;
   final VoidCallback? onClose;
   final Widget? footer;
-  final Widget? content;
+  final Widget? content, more;
+  final Widget Function(String query)? searchableContent;
 
   /// 分组标题右侧的唯一动作，例如「我的清单」旁的新建。
   final Map<String, Widget> groupActions;
@@ -212,6 +215,7 @@ class _PartnerDirectoryState extends State<PartnerDirectory> {
                     ),
                     onPressed: _toggle,
                   ),
+                  if (_search == null) ?widget.more,
                   if (widget.onClose != null && _search == null)
                     IconButton(
                       constraints: const BoxConstraints.tightFor(
@@ -228,7 +232,7 @@ class _PartnerDirectoryState extends State<PartnerDirectory> {
               Expanded(
                 child: ListView(
                   key: PageStorageKey(
-                    'partner.directory.${widget.title}.${query.isEmpty}',
+                    'partner.directory.${widget.title}.${widget.searchableContent == null && query.isEmpty}',
                   ),
                   padding: EdgeInsets.zero,
                   keyboardDismissBehavior:
@@ -237,7 +241,10 @@ class _PartnerDirectoryState extends State<PartnerDirectory> {
                     ...rows,
                     if (query.isEmpty && widget.content != null)
                       widget.content!,
-                    if (rows.isEmpty && query.isNotEmpty)
+                    ?widget.searchableContent?.call(query),
+                    if (widget.searchableContent == null &&
+                        rows.isEmpty &&
+                        query.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.all(AppSpacing.lg),
                         child: Text(
