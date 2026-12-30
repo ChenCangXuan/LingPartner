@@ -1,1 +1,8 @@
 blank_issues_enabled: true
+contact_links:
+  - name: 私密报告安全漏洞或数据泄露
+    url: https://github.com/a1286743184/LingPartner/security/advisories/new
+    about: 仅用于安全问题。普通 Issue 和草稿 PR 都会公开，请勿在其中披露敏感信息。
+  - name: 想帮忙复现、测试或提交修改
+    url: https://github.com/a1286743184/LingPartner/blob/main/CONTRIBUTING.md
+    about: 查看可以直接动手的任务，以及哪些改动需要先讨论。
