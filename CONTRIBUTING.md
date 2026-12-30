@@ -8,11 +8,11 @@
 
 | 想做什么 | 从哪里开始 |
 | --- | --- |
-| 遇到问题、想改变已有功能、想分享新用法 | 先查[已有议题](https://github.com/a1286743184/LingPartner/issues)和[正在进行的修改](https://github.com/a1286743184/LingPartner/pulls)。有相同问题就补充信息，否则[选择反馈类型](https://github.com/a1286743184/LingPartner/issues/new/choose) |
-| 想找一件可以动手的事 | 看[适合第一次参与的任务](https://github.com/a1286743184/LingPartner/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)或[欢迎帮忙的任务](https://github.com/a1286743184/LingPartner/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22)。没人接手时留言说明打算做什么，就可以开始 |
+| 遇到问题、想改变已有功能、想分享新用法 | 先查[已有议题](https://github.com/ChenCangXuan/LingPartner/issues)和[正在进行的修改](https://github.com/ChenCangXuan/LingPartner/pulls)。有相同问题就补充信息，否则[选择反馈类型](https://github.com/ChenCangXuan/LingPartner/issues/new/choose) |
+| 想找一件可以动手的事 | 看[适合第一次参与的任务](https://github.com/ChenCangXuan/LingPartner/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)或[欢迎帮忙的任务](https://github.com/ChenCangXuan/LingPartner/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22)。没人接手时留言说明打算做什么，就可以开始 |
 | 改错字、修链接、补独立测试、修复范围明确且不改变约定的小问题 | 可以直接发 PR。没有相关议题时写清原来的问题即可 |
 | 新增功能、改变默认体验，或涉及配对、权限、存储、双端协议、发布和大范围重构 | 先开 Issue 说明场景、希望改变的行为和需要保持兼容的地方。等维护者确认范围和验收方法再写代码 |
-| 怀疑有漏洞或数据泄露 | 直接[私密报告](https://github.com/a1286743184/LingPartner/security/advisories/new)，请先看[安全说明](SECURITY.md)。普通 Issue、PR、草稿 PR 和评论都对外可见 |
+| 怀疑有漏洞或数据泄露 | 直接[私密报告](https://github.com/ChenCangXuan/LingPartner/security/advisories/new)，请先看[安全说明](SECURITY.md)。普通 Issue、PR、草稿 PR 和评论都对外可见 |
 
 有人在做时，先问能否一起测试或分工。中途需要暂停，留一句进展就好。若连续两周没有消息，维护者会先留言询问，再等一周仍无回复时可重新开放任务。欢迎带着已有进展回来。
 
@@ -20,8 +20,8 @@
 
 ## 从自己的副本提交修改
 
-1. [Fork 公开仓库](https://github.com/a1286743184/LingPartner/fork)，把自己的副本克隆到本地，从最新的 `main` 新建分支。一次 PR 解决一个问题。
-2. 用虚构内容复现问题。按下表验证，推送到自己的分支。在 GitHub 选择「Compare & pull request」，目标选 `a1286743184/LingPartner` 的 `main`。想先听意见可以开草稿。
+1. [Fork 公开仓库](https://github.com/ChenCangXuan/LingPartner/fork)，把自己的副本克隆到本地，从最新的 `main` 新建分支。一次 PR 解决一个问题。
+2. 用虚构内容复现问题。按下表验证，推送到自己的分支。在 GitHub 选择「Compare & pull request」，目标选 `ChenCangXuan/LingPartner` 的 `main`。想先听意见可以开草稿。
 3. 有对应的 Issue 就附上链接，说明用户能看到的变化、实际做过的检查和需要帮忙验证的地方。使用 AI 辅助时，请逐项核对改动，确保自己能解释结果、复测并继续处理反馈。请勿批量投递未经核对的结果。
 4. 仓库负责人会在原讨论中写明下一步，并决定是否合并。需要修改时，在原分支继续提交即可。合并表示改动进入社区源码，安装包和发布进度另行说明。暂不采用时会说明原因。
 

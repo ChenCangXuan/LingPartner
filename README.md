@@ -4,9 +4,9 @@
 
 **59 秒认识灵伙伴**　点击播放器的音量图标可开启旁白。
 
-https://github.com/user-attachments/assets/d0104a7f-56b0-45f9-91a3-41c5d7a90c86
+https://github.com/user-attachments/assets/d6f2f9ee-6501-429a-a26b-6079d1f79fda
 
-[在产品页观看](https://chencangxuan.is-a.dev/LingPartner/) · [下载 MP4](https://github.com/a1286743184/LingPartner/raw/refs/heads/main/docs/lingpartner.mp4) · [我为什么做灵伙伴](#我为什么做灵伙伴) · [开始使用](#从这里开始) · [自行构建](#自行构建) · [反馈与建议](https://github.com/a1286743184/LingPartner/issues/new/choose) · [参与贡献](CONTRIBUTING.md)
+[在产品页观看](https://chencangxuan.is-a.dev/LingPartner/) · [下载 MP4](https://github.com/ChenCangXuan/LingPartner/raw/refs/heads/main/docs/lingpartner.mp4) · [我为什么做灵伙伴](#我为什么做灵伙伴) · [开始使用](#从这里开始) · [自行构建](#自行构建) · [反馈与建议](https://github.com/ChenCangXuan/LingPartner/issues/new/choose) · [参与贡献](CONTRIBUTING.md)
 
 ## 我为什么做灵伙伴
 
@@ -180,13 +180,13 @@ Windows 社区版先执行 `windows-release`，再执行 `windows-installer` 生
 
 ## 一起改进灵伙伴
 
-第一次来，可以帮忙复现一个问题、试读配对指南，或给离线检查补个例子。无需加入团队。先看看[已有讨论](https://github.com/a1286743184/LingPartner/issues)和[欢迎帮忙的任务](https://github.com/a1286743184/LingPartner/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22)。列表暂时为空时，也欢迎从自己遇到的小问题开始。
+第一次来，可以帮忙复现一个问题、试读配对指南，或给离线检查补个例子。无需加入团队。先看看[已有讨论](https://github.com/ChenCangXuan/LingPartner/issues)和[欢迎帮忙的任务](https://github.com/ChenCangXuan/LingPartner/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22)。列表暂时为空时，也欢迎从自己遇到的小问题开始。
 
-[报告故障](https://github.com/a1286743184/LingPartner/issues/new?template=bug_report.yml) · [提出改进](https://github.com/a1286743184/LingPartner/issues/new?template=feature_request.yml) · [分享使用场景](https://github.com/a1286743184/LingPartner/issues/new?template=idea.yml) · [第一次提交修改](CONTRIBUTING.md)
+[报告故障](https://github.com/ChenCangXuan/LingPartner/issues/new?template=bug_report.yml) · [提出改进](https://github.com/ChenCangXuan/LingPartner/issues/new?template=feature_request.yml) · [分享使用场景](https://github.com/ChenCangXuan/LingPartner/issues/new?template=idea.yml) · [第一次提交修改](CONTRIBUTING.md)
 
-普通 Issue、PR 和草稿 PR 都是公开的。疑似漏洞或数据泄露请[私密报告](https://github.com/a1286743184/LingPartner/security/advisories/new)。请勿上传真实对话、配对码、密钥或原始日志。
+普通 Issue、PR 和草稿 PR 都是公开的。疑似漏洞或数据泄露请[私密报告](https://github.com/ChenCangXuan/LingPartner/security/advisories/new)。请勿上传真实对话、配对码、密钥或原始日志。
 
-遇到没报错、但行为不对的情况，也欢迎[提交问题](https://github.com/a1286743184/LingPartner/issues/new?template=bug_report.yml)。写下你做了什么、原本期待什么、实际发生了什么。能用一份虚构笔记重现问题，就用它代替私人资料。
+遇到没报错、但行为不对的情况，也欢迎[提交问题](https://github.com/ChenCangXuan/LingPartner/issues/new?template=bug_report.yml)。写下你做了什么、原本期待什么、实际发生了什么。能用一份虚构笔记重现问题，就用它代替私人资料。
 
 运行日志保存在自己的设备上。手机「设置 → 日志与更新 → 运行日志」里可以「标记此刻」，选好时间段，点「发到我的电脑」。在配对电脑的「设置 → 设备与配合 → 运行日志」里，就能把两边的记录对起来看。
 
@@ -195,14 +195,14 @@ Windows 社区版先执行 `windows-release`，再执行 `windows-installer` 生
 想自己动手修复，欢迎带上复现步骤和验证结果发起 PR。详见[社区反馈与贡献](docs/guides/社区反馈与贡献.md)和[贡献指南](CONTRIBUTING.md)。
 
 <details>
-<summary><strong>查看累计 Star 趋势</strong>　<img src="https://img.shields.io/github/stars/a1286743184/LingPartner?style=flat&amp;logo=github&amp;label=Stars&amp;color=415a79" alt="当前 Star 数" height="20"></summary>
+<summary><strong>查看累计 Star 趋势</strong>　<img src="https://img.shields.io/github/stars/ChenCangXuan/LingPartner?style=flat&amp;logo=github&amp;label=Stars&amp;color=415a79" alt="当前 Star 数" height="20"></summary>
 
 从第一颗 Star 开始绘制，图表更新可能有延迟。
 
-<a href="https://www.star-history.com/?repos=a1286743184%2FLingPartner&amp;type=timeline">
+<a href="https://www.star-history.com/?repos=ChenCangXuan%2FLingPartner&amp;type=timeline">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=a1286743184%2FLingPartner&amp;type=timeline&amp;legend=top-left&amp;theme=dark">
-    <img alt="灵伙伴在 GitHub 上累计获得的 Star 数随时间的变化" src="https://api.star-history.com/chart?repos=a1286743184%2FLingPartner&amp;type=timeline&amp;legend=top-left" width="720">
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=ChenCangXuan%2FLingPartner&amp;type=timeline&amp;legend=top-left&amp;theme=dark">
+    <img alt="灵伙伴在 GitHub 上累计获得的 Star 数随时间的变化" src="https://api.star-history.com/chart?repos=ChenCangXuan%2FLingPartner&amp;type=timeline&amp;legend=top-left" width="720">
   </picture>
 </a>
 

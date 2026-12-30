@@ -8,7 +8,7 @@ body:
       value: |
         欢迎说说你希望伙伴接手的事情。用虚构的例子描述操作和预期就好。
 
-        本页公开，请勿上传日志、截图或填写个人信息。疑似漏洞请改用[私密安全报告](https://github.com/a1286743184/LingPartner/security/advisories/new)。
+        本页公开，请勿上传日志、截图或填写个人信息。疑似漏洞请改用[私密安全报告](https://github.com/ChenCangXuan/LingPartner/security/advisories/new)。
   - type: textarea
     id: scenario
     attributes:

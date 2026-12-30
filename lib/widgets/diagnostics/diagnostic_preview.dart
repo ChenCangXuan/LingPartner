@@ -15,7 +15,7 @@ class _DiagnosticPreviewState extends State<_DiagnosticPreview> {
   String? _saved;
   static const _repo = String.fromEnvironment(
     'LING_ISSUE_REPOSITORY',
-    defaultValue: 'a1286743184/LingPartner',
+    defaultValue: 'ChenCangXuan/LingPartner',
   );
   static final _hasRepo = RegExp(r'^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$')
       .hasMatch(_repo);

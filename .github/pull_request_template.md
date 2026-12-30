@@ -1,4 +1,4 @@
-<!-- 普通 PR 和草稿 PR 都是公开的。若怀疑存在安全漏洞，请直接改用 https://github.com/a1286743184/LingPartner/security/advisories/new -->
+<!-- 普通 PR 和草稿 PR 都是公开的。若怀疑存在安全漏洞，请直接改用 https://github.com/ChenCangXuan/LingPartner/security/advisories/new -->
 
 ## 解决的问题
 
@@ -19,4 +19,4 @@
 - [ ] 示例均使用合成数据，样例与测试可离线运行。未提交私人信息、原始日志、账号凭据、配对码、设备标识、数据库、私人配置、签名材料或构建产物。
 - [ ] 适用的测试、文档和链接已检查，未覆盖的部分已写明。
 
-[贡献指南](https://github.com/a1286743184/LingPartner/blob/main/CONTRIBUTING.md) · [私密报告安全问题](https://github.com/a1286743184/LingPartner/security/advisories/new)
+[贡献指南](https://github.com/ChenCangXuan/LingPartner/blob/main/CONTRIBUTING.md) · [私密报告安全问题](https://github.com/ChenCangXuan/LingPartner/security/advisories/new)

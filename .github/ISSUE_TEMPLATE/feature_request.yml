@@ -6,8 +6,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        想改变已有功能，请写下当前表现和希望改成什么样。只有新用法构想时，也可以[分享使用场景](https://github.com/a1286743184/LingPartner/issues/new?template=idea.yml)。
-        本页公开。若想自己实现，请在文末说明，等维护者确认范围后再动手。疑似漏洞请改用[私密安全报告](https://github.com/a1286743184/LingPartner/security/advisories/new)。
+        想改变已有功能，请写下当前表现和希望改成什么样。只有新用法构想时，也可以[分享使用场景](https://github.com/ChenCangXuan/LingPartner/issues/new?template=idea.yml)。
+        本页公开。若想自己实现，请在文末说明，等维护者确认范围后再动手。疑似漏洞请改用[私密安全报告](https://github.com/ChenCangXuan/LingPartner/security/advisories/new)。
   - type: textarea
     id: scenario
     attributes:

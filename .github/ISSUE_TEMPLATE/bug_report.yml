@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         请先移除聊天正文、账号、密钥、配对码、设备标识、私人地址与链接。
-        本页公开，请勿粘贴原始日志或真实截图。疑似漏洞或数据泄露请改用[私密安全报告](https://github.com/a1286743184/LingPartner/security/advisories/new)。
+        本页公开，请勿粘贴原始日志或真实截图。疑似漏洞或数据泄露请改用[私密安全报告](https://github.com/ChenCangXuan/LingPartner/security/advisories/new)。
   - type: dropdown
     id: platform
     attributes:
