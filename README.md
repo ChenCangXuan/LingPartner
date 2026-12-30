@@ -4,9 +4,11 @@
 
 把 Android 手机和 Windows 电脑连起来。你可以随时找伙伴聊心事、记想法、设提醒，也可以把工作交给它背后的 AI 团队。伙伴在相处中逐渐了解你，各个负责人则记住你们确认过的做事方法，下次接着用。
 
-[![播放灵伙伴 59 秒产品介绍](docs/images/film-cover.jpg)](https://chencangxuan.is-a.dev/LingPartner/)
+**59 秒认识灵伙伴**　点击播放器的音量图标可开启旁白。
 
-[观看 59 秒介绍](https://chencangxuan.is-a.dev/LingPartner/) · [下载 MP4](https://github.com/a1286743184/LingPartner/raw/refs/heads/main/docs/lingpartner.mp4) · [我为什么做灵伙伴](#我为什么做灵伙伴) · [开始使用](#从这里开始) · [自行构建](#自行构建) · [反馈与建议](https://github.com/a1286743184/LingPartner/issues/new/choose) · [参与贡献](CONTRIBUTING.md)
+https://github.com/user-attachments/assets/d0104a7f-56b0-45f9-91a3-41c5d7a90c86
+
+[在产品页观看](https://chencangxuan.is-a.dev/LingPartner/) · [下载 MP4](https://github.com/a1286743184/LingPartner/raw/refs/heads/main/docs/lingpartner.mp4) · [我为什么做灵伙伴](#我为什么做灵伙伴) · [开始使用](#从这里开始) · [自行构建](#自行构建) · [反馈与建议](https://github.com/a1286743184/LingPartner/issues/new/choose) · [参与贡献](CONTRIBUTING.md)
 
 ## 我为什么做灵伙伴
 
@@ -193,6 +195,20 @@ Windows 社区版先执行 `windows-release`，再执行 `windows-installer` 生
 发到自己的电脑和公开分享是两个动作。提交问题时，诊断附件可选。愿意分享时，请先点「预览公开报告」，检查全文后再自行附到问题里。请勿附上私人对话、密钥或签名文件。
 
 想自己动手修复，欢迎带上复现步骤和验证结果发起 PR。详见[社区反馈与贡献](docs/guides/社区反馈与贡献.md)和[贡献指南](CONTRIBUTING.md)。
+
+<details>
+<summary><strong>查看累计 Star 趋势</strong>　<img src="https://img.shields.io/github/stars/a1286743184/LingPartner?style=flat&amp;logo=github&amp;label=Stars&amp;color=415a79" alt="当前 Star 数" height="20"></summary>
+
+从第一颗 Star 开始绘制，图表更新可能有延迟。
+
+<a href="https://www.star-history.com/?repos=a1286743184%2FLingPartner&amp;type=timeline">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=a1286743184%2FLingPartner&amp;type=timeline&amp;legend=top-left&amp;theme=dark">
+    <img alt="灵伙伴在 GitHub 上累计获得的 Star 数随时间的变化" src="https://api.star-history.com/chart?repos=a1286743184%2FLingPartner&amp;type=timeline&amp;legend=top-left" width="720">
+  </picture>
+</a>
+
+</details>
 
 ## 源码与许可
 
